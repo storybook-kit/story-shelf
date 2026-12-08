@@ -17,6 +17,21 @@
       ]
     },
     {
+      "id": "the-best-puddle",
+      "title": "The Best Puddle in the Whole Farmyard",
+      "cloth": "#b8412f",
+      "order": 2,
+      "editions": [
+        {
+          "id": "cartoon",
+          "label": "Cartoon edition",
+          "pages": 26,
+          "bytes": 2830958,
+          "version": "493619b4d628"
+        }
+      ]
+    },
+    {
       "id": "the-moon-kettle",
       "title": "The Moon Kettle",
       "cloth": "#56708f",
