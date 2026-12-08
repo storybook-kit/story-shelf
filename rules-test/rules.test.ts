@@ -130,9 +130,10 @@ describe('the page Worker under these rules', () => {
   });
   // Firestore is the real emulator; Google (token, Drive) is stood in for.
   const fetchImpl: Fetch = async (url, init) => {
-    if (url.startsWith('http://127.0.0.1:8080')) return fetch(url, init);
-    if (url.includes('oauth2.googleapis.com')) return Response.json({ access_token: 'drive-access', expires_in: 3600 });
-    if (url.includes('alt=media')) return new Response('page', { headers: { 'Content-Type': 'image/webp' } });
+    const u = new URL(url);
+    if (u.origin === 'http://127.0.0.1:8080') return fetch(url, init);
+    if (u.hostname === 'oauth2.googleapis.com') return Response.json({ access_token: 'drive-access', expires_in: 3600 });
+    if (u.hostname === 'www.googleapis.com' && u.searchParams.get('alt') === 'media') return new Response('page', { headers: { 'Content-Type': 'image/webp' } });
     return new Response('unexpected', { status: 500 });
   };
 

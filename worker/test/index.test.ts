@@ -71,7 +71,8 @@ function fakeGoogle() {
         },
       });
     }
-    if (url.includes('oauth2.googleapis.com/token')) {
+    const u = new URL(url);
+    if (u.hostname === 'oauth2.googleapis.com' && u.pathname === '/token') {
       const body = new URLSearchParams(String(init?.body));
       if (body.get('grant_type') === 'authorization_code') {
         const idToken = `x.${btoa(JSON.stringify({ email: 'Owner@Example.test' }))}.y`;
