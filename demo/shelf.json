@@ -2,6 +2,21 @@
   "format": "story-shelf-demo/1",
   "books": [
     {
+      "id": "tansy-and-the-sleepless-dragon",
+      "title": "Tansy and the Sleepless Dragon",
+      "cloth": "#2f6f66",
+      "order": 1,
+      "editions": [
+        {
+          "id": "svg",
+          "label": "Painted with the SVG kit",
+          "pages": 30,
+          "bytes": 8701278,
+          "version": "5583ff48d151"
+        }
+      ]
+    },
+    {
       "id": "the-moon-kettle",
       "title": "The Moon Kettle",
       "cloth": "#56708f",
