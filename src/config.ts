@@ -4,6 +4,13 @@ export const APP_NAME = 'Story Shelf';
 const env = import.meta.env;
 
 export const USE_EMULATORS = env.VITE_USE_EMULATORS === '1';
+/**
+ * The demo-only site (scripts/demo-site.ts): the sample library alone, with no sign-in, no Firebase
+ * and no page Worker. It is a build of its own; a family's deployment never sets this.
+ */
+export const DEMO_ONLY = env.VITE_DEMO_ONLY === '1';
+/** Where the app's code is published, linked from the demo-only site. */
+export const SOURCE_URL = 'https://github.com/storybook-kit/story-shelf';
 /** The page Worker's base URL, no trailing slash. */
 export const PAGES_URL = String(env.VITE_PAGES_URL ?? '').replace(/\/$/, '');
 /** Where the demo's sample books are served (the samples Worker), no trailing slash; empty turns the demo off. */

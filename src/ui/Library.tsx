@@ -1,7 +1,7 @@
 import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { signOut, verifiedEmail } from '../auth';
-import { APP_NAME, STORAGE_PREFIX } from '../config';
+import { APP_NAME, DEMO_ONLY, SOURCE_URL, STORAGE_PREFIX } from '../config';
 import { loadDemoShelf } from '../demo';
 import { findEgg, keySequence, OLD_CODE, tapCounter } from '../eggs';
 import { loadShelf, type Book, type Shelf as ShelfData } from '../library';
@@ -168,9 +168,11 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
               <button className="quiet-button" onClick={() => setManaging(true)}>
                 Manage
               </button>
-              <button className="quiet-button" onClick={onLeave}>
-                Sign in
-              </button>
+              {onLeave && (
+                <button className="quiet-button" onClick={onLeave}>
+                  Sign in
+                </button>
+              )}
             </>
           )}
           {!demo && shelf?.owner && (
@@ -192,7 +194,17 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
         </div>
       </header>
 
-      {demo && <p className="demo-note">Every book here is made up, to show how the library works. A family's own books open only for the people they are shared with.</p>}
+      {demo && (
+        <p className="demo-note">
+          Every book here is made up, to show how the library works. A family's own books open only for the people they are shared with.
+          {DEMO_ONLY && (
+            <>
+              {' '}
+              Story Shelf is open source: <a href={SOURCE_URL}>storybook-kit/story-shelf</a>.
+            </>
+          )}
+        </p>
+      )}
 
       <main>
         {problem && (
