@@ -19,7 +19,8 @@ it works; these are the rules for changing it.
 - The curiosities (EASTER-EGGS.md) are the same for every library. Anything personal in one, such
   as a special day's note, is per-book data an owner enters in Manage, stored under the book's
   rules; never a name, date or picture in code. Each curiosity stays out of the way of reading:
-  nothing flashes or plays a sound, reduced motion stills it, and it takes no focus.
+  nothing flashes or plays a sound, reduced motion stills it, and it never traps focus (the
+  bookplate moves focus to its Close button and gives it back to the book when it closes).
 - Access is enforced server-side. A change that hides something in the UI also needs the rule or
   Worker check that refuses it, with a test in `rules-test/` or `worker/test/`.
 - Nothing may need a paid plan. Secrets live only in the Worker (`wrangler secret put`).
