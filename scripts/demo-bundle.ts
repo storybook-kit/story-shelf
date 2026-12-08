@@ -23,7 +23,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DEMO_FORMAT, type DemoManifest, type DemoShelf } from '../src/demo-format';
+import { DEMO_FORMAT, manifestRefusal, type DemoManifest, type DemoShelf } from '../src/demo-format';
 import { PAGE_PX, splitPlan } from '../src/spread';
 
 const ROOT = resolve(import.meta.dir, '..', 'demo');
@@ -101,6 +101,17 @@ function sources(a: Record<string, string>, work: string): string[] {
   }
   if (a.images) {
     if (!existsSync(a.images) || !statSync(a.images).isDirectory()) fail(`no such folder: ${a.images}`);
+    // A compiled edition's folder carries its own manifest: one marked as a preview is not added.
+    const given = join(a.images, 'manifest.json');
+    if (existsSync(given)) {
+      let m: unknown;
+      try {
+        m = JSON.parse(readFileSync(given, 'utf8'));
+      } catch {
+        fail(`${given} is not readable JSON`);
+      }
+      if (m && typeof m === 'object' && 'preview' in m) fail(`${given}: it is a preview (pages not signed or lettered), and a preview never ships`);
+    }
     const files = readdirSync(a.images).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort((x, y) => x.localeCompare(y, 'en', { numeric: true }));
     if (!files.length) fail(`no PNG, JPEG or WebP files in ${a.images}`);
     return files.map((f) => join(a.images!, f));
@@ -182,6 +193,9 @@ export function checkEdition(dir: string, book: string, edition: string): DemoMa
   } catch (e) {
     fail(`${where}: manifest.json is not readable JSON (${e instanceof Error ? e.message : String(e)})`);
   }
+  if (!m || typeof m !== 'object' || Array.isArray(m)) fail(`${where}: manifest.json is not an object`);
+  const refusal = manifestRefusal(m);
+  if (refusal) fail(`${where}: ${refusal}`);
   if (m.format !== DEMO_FORMAT) fail(`${where}: format ${m.format}, expected ${DEMO_FORMAT}`);
   if (m.book !== book || m.edition !== edition) fail(`${where}: manifest says ${m.book}/${m.edition}`);
   if (!ID.test(book) || !ID.test(edition)) fail(`${where}: ids are lowercase words joined by hyphens`);

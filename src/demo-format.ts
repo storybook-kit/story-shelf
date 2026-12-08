@@ -39,3 +39,17 @@ export interface DemoShelf {
     editions: { id: string; label: string; pages: number; bytes: number; version: string }[];
   }[];
 }
+
+/** Every key a manifest may have: what scripts/demo-bundle.ts writes. */
+const MANIFEST_KEYS: ReadonlySet<string> = new Set<keyof DemoManifest>(['format', 'book', 'title', 'cloth', 'order', 'edition', 'label', 'rank', 'pages', 'size', 'bytes']);
+
+/**
+ * Why a manifest must not be published, or null. A preview (a bundle made with pages not yet signed
+ * or lettered) never ships, and a key this format does not define means the manifest was made or
+ * changed by something other than the bundler.
+ */
+export function manifestRefusal(m: object): string | null {
+  if ('preview' in m) return 'it is a preview (pages not signed or lettered), and a preview never ships';
+  const extra = Object.keys(m).filter((k) => !MANIFEST_KEYS.has(k));
+  return extra.length ? `keys this format does not define: ${extra.join(', ')}` : null;
+}
