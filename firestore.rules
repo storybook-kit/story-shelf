@@ -1,0 +1,81 @@
+rules_version = '2';
+
+// Who may read which book is decided here, on the server, and nowhere else.
+//
+// meta/access      { owners: [email] }            owners see every book and manage access
+// access/{email}   { name?, books: [bookId] }     the books one invited person may read
+// books/{bookId}   title, cloth, order, edition   a book; its pages live in the owner's Drive
+//
+// The page Worker reads books/{bookId} with the reader's own ID token, so these rules also decide
+// which pages it will serve. Emails are lowercase; only verified emails count.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function email() {
+      return request.auth.token.email.lower();
+    }
+
+    function isOwner() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/meta/access)
+        && email() in get(/databases/$(database)/documents/meta/access).data.owners;
+    }
+
+    function grantedBook(bookId) {
+      let grant = /databases/$(database)/documents/access/$(email());
+      return signedIn() && exists(grant) && bookId in get(grant).data.books;
+    }
+
+    function validEmailList(list) {
+      return list is list && list.size() <= 20;
+    }
+
+    match /meta/access {
+      allow read: if isOwner();
+      // An owner can't remove themself, so the library always keeps at least that owner.
+      allow update: if isOwner()
+        && request.resource.data.keys().hasOnly(['owners'])
+        && validEmailList(request.resource.data.owners)
+        && email() in request.resource.data.owners;
+      // The first owner is written once with an admin credential (scripts/admin.ts), never from the app.
+      allow create, delete: if false;
+    }
+
+    match /access/{personEmail} {
+      allow read: if isOwner() || (signedIn() && email() == personEmail);
+      allow create, update: if isOwner()
+        && personEmail == personEmail.lower()
+        && request.resource.data.keys().hasOnly(['books', 'name'])
+        && request.resource.data.books is list
+        && request.resource.data.books.size() <= 100
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 80));
+      allow delete: if isOwner();
+    }
+
+    match /books/{bookId} {
+      allow get: if isOwner() || grantedBook(bookId);
+      // Listing is for owners; a reader fetches each granted book by id.
+      allow list: if isOwner();
+      allow create, update: if isOwner()
+        && bookId.matches('^[a-z0-9-]{1,40}$')
+        && request.resource.data.keys().hasOnly(['title', 'cloth', 'order', 'edition'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.cloth is string
+        && request.resource.data.cloth.matches('^#[0-9a-fA-F]{6}$')
+        && request.resource.data.order is number;
+      allow delete: if isOwner();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

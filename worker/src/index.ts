@@ -1,0 +1,186 @@
+import { sha256 } from './b64';
+import { bookFolder, downloadPage, forgetFolders, trashFile, uploadPage } from './drive';
+import { HttpError, type Env, type Fetch } from './env';
+import { readDoc } from './firestore';
+import { accessToken, exchangeCode, type DriveGrant } from './google';
+import { seal, unseal } from './seal';
+
+/**
+ * The library's page server. Book pages live in the owner's Drive and are never shared; this
+ * Worker serves one page to one signed-in reader after Firestore, under the project's rules, has
+ * returned the book to that reader's own ID token.
+ *
+ *   GET  /books/:book/pages/:n       a page image, for a reader of the book (or an owner)
+ *   GET  /owner/drive                whether the owner's Drive is connected, and as whom
+ *   POST /owner/drive {code}         connect it: the one-time code from Google's code client
+ *   PUT  /owner/books/:book/pages/:n upload a page image to the book's Drive folder; answers {id}
+ *   POST /owner/trash {files}        move page files of a replaced edition to Drive's bin
+ */
+
+const BOOK_ID = /^[a-z0-9-]{1,40}$/;
+const PAGE_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png']);
+const MAX_PAGE_BYTES = 8 * 1024 * 1024;
+const GRANT_KEY = 'drive';
+/** How long one reader's access to one book is trusted before Firestore is asked again. */
+const DECISION_MS = 2 * 60_000;
+
+interface Edition {
+  version: string;
+  files: string[];
+}
+
+const decisions = new Map<string, { edition: Edition | null; until: number }>();
+export const forgetDecisions = () => decisions.clear();
+
+function bearer(request: Request): string {
+  const token = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
+  if (!token) throw new HttpError(401, 'sign-in');
+  return token;
+}
+
+function editionOf(doc: Record<string, unknown>): Edition | null {
+  const e = doc.edition as { version?: unknown; files?: unknown } | null | undefined;
+  if (!e || typeof e.version !== 'string' || !Array.isArray(e.files)) return null;
+  return { version: e.version, files: e.files.filter((f): f is string => typeof f === 'string') };
+}
+
+/** The book's current edition when the caller may read the book; 404 when not (missing and refused look alike). */
+async function readableEdition(env: Env, token: string, bookId: string, fetchImpl: Fetch, now: number): Promise<Edition | null> {
+  const key = `${await sha256(token)}:${bookId}`;
+  const hit = decisions.get(key);
+  if (hit && hit.until > now) return hit.edition;
+  const doc = await readDoc(env, token, `books/${bookId}`, fetchImpl);
+  if (!doc) throw new HttpError(404, 'not-found');
+  const edition = editionOf(doc);
+  if (decisions.size > 2000) decisions.clear();
+  decisions.set(key, { edition, until: now + DECISION_MS });
+  return edition;
+}
+
+async function requireOwner(env: Env, token: string, fetchImpl: Fetch): Promise<void> {
+  // meta/access is readable by owners only, so a returned document is the rules' yes.
+  const access = await readDoc(env, token, 'meta/access', fetchImpl);
+  if (!access) throw new HttpError(403, 'owners-only');
+}
+
+async function driveGrant(env: Env): Promise<DriveGrant> {
+  const grant = await unseal<DriveGrant>(env.SEAL_KEY, GRANT_KEY, await env.STORE.get(GRANT_KEY));
+  if (!grant) throw new HttpError(409, 'drive-not-connected');
+  return grant;
+}
+
+async function driveToken(env: Env, fetchImpl: Fetch): Promise<string> {
+  return accessToken(env, (await driveGrant(env)).refreshToken, fetchImpl);
+}
+
+function corsHeaders(env: Env, request: Request): Record<string, string> {
+  const origin = request.headers.get('Origin');
+  const allowed = env.APP_ORIGINS.split(/\s+/).filter(Boolean);
+  if (!origin || !allowed.includes(origin)) return { Vary: 'Origin' };
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+async function servePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch, now: number): Promise<Response> {
+  const token = bearer(request);
+  const edition = await readableEdition(env, token, bookId, fetchImpl, now);
+  const fileId = edition?.files[n];
+  if (!edition || !fileId) throw new HttpError(404, 'not-found');
+
+  const cache = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }).default : undefined;
+  // Keyed by Drive file id, and consulted only after the reader's access was confirmed above.
+  const cacheKey = new Request(`https://pages.cache/${fileId}`);
+  let body = cache ? await cache.match(cacheKey) : undefined;
+  if (!body) {
+    const drive = await downloadPage(env, await driveToken(env, fetchImpl), fileId, fetchImpl);
+    const type = drive.headers.get('Content-Type') ?? 'image/webp';
+    body = new Response(drive.body, { headers: { 'Content-Type': PAGE_TYPES.has(type) ? type : 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000' } });
+    if (cache) await cache.put(cacheKey, body.clone());
+  }
+  return new Response(body.body, {
+    headers: {
+      'Content-Type': body.headers.get('Content-Type') ?? 'image/webp',
+      // Kept by this reader's browser only; a page file never changes (a new edition has new files).
+      'Cache-Control': 'private, max-age=604800, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
+
+async function connectDrive(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
+  await requireOwner(env, bearer(request), fetchImpl);
+  const { code } = (await request.json().catch(() => ({}))) as { code?: unknown };
+  if (typeof code !== 'string' || !code || code.length > 2048) throw new HttpError(400, 'code');
+  const previous = await unseal<DriveGrant>(env.SEAL_KEY, GRANT_KEY, await env.STORE.get(GRANT_KEY));
+  const grant = await exchangeCode(env, code, fetchImpl);
+  if (previous && previous.account !== grant.account) await forgetFolders(env);
+  await env.STORE.put(GRANT_KEY, await seal(env.SEAL_KEY, GRANT_KEY, grant));
+  return json({ connected: true, account: grant.account });
+}
+
+async function driveStatus(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
+  await requireOwner(env, bearer(request), fetchImpl);
+  const grant = await unseal<DriveGrant>(env.SEAL_KEY, GRANT_KEY, await env.STORE.get(GRANT_KEY));
+  return json(grant ? { connected: true, account: grant.account } : { connected: false });
+}
+
+async function receivePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch): Promise<Response> {
+  await requireOwner(env, bearer(request), fetchImpl);
+  const type = (request.headers.get('Content-Type') ?? '').split(';')[0]!.trim();
+  if (!PAGE_TYPES.has(type)) throw new HttpError(415, 'page-type');
+  const edition = new URL(request.url).searchParams.get('edition') ?? '';
+  if (!/^[A-Za-z0-9-]{1,40}$/.test(edition)) throw new HttpError(400, 'edition');
+  const body = await request.arrayBuffer();
+  if (body.byteLength === 0 || body.byteLength > MAX_PAGE_BYTES) throw new HttpError(413, 'page-size');
+  const token = await driveToken(env, fetchImpl);
+  const folder = await bookFolder(env, token, bookId, fetchImpl);
+  const ext = type === 'image/webp' ? 'webp' : type === 'image/png' ? 'png' : 'jpg';
+  const id = await uploadPage(env, token, folder, `${edition}-${String(n).padStart(3, '0')}.${ext}`, type, body, fetchImpl);
+  return json({ id });
+}
+
+async function trashPages(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
+  await requireOwner(env, bearer(request), fetchImpl);
+  const { files } = (await request.json().catch(() => ({}))) as { files?: unknown };
+  if (!Array.isArray(files) || files.length > 400 || !files.every((f) => typeof f === 'string' && /^[A-Za-z0-9_-]{10,100}$/.test(f))) throw new HttpError(400, 'files');
+  const token = await driveToken(env, fetchImpl);
+  for (const f of files as string[]) await trashFile(env, token, f, fetchImpl);
+  return json({ trashed: files.length });
+}
+
+export async function handle(request: Request, env: Env, fetchImpl: Fetch = (u, i) => fetch(u, i), now = Date.now()): Promise<Response> {
+  const cors = corsHeaders(env, request);
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  let res: Response;
+  try {
+    const { pathname } = new URL(request.url);
+    const page = /^\/(owner\/)?books\/([^/]+)\/pages\/(\d{1,3})$/.exec(pathname);
+    if (page) {
+      const [, owner, bookId, n] = page;
+      if (!BOOK_ID.test(bookId!)) throw new HttpError(404, 'not-found');
+      if (!owner && request.method === 'GET') res = await servePage(env, request, bookId!, Number(n), fetchImpl, now);
+      else if (owner && request.method === 'PUT') res = await receivePage(env, request, bookId!, Number(n), fetchImpl);
+      else throw new HttpError(405, 'method');
+    } else if (pathname === '/owner/drive' && request.method === 'GET') res = await driveStatus(env, request, fetchImpl);
+    else if (pathname === '/owner/drive' && request.method === 'POST') res = await connectDrive(env, request, fetchImpl);
+    else if (pathname === '/owner/trash' && request.method === 'POST') res = await trashPages(env, request, fetchImpl);
+    else throw new HttpError(404, 'not-found');
+  } catch (e) {
+    if (!(e instanceof HttpError)) console.error('unexpected', e instanceof Error ? e.message : String(e));
+    res = e instanceof HttpError ? json({ error: e.code }, e.status) : json({ error: 'internal' }, 500);
+  }
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, headers });
+}
+
+export default {
+  fetch: (request: Request, env: Env) => handle(request, env),
+};

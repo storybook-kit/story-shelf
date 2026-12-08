@@ -1,0 +1,204 @@
+import type { User } from 'firebase/auth';
+import { useCallback, useEffect, useState } from 'react';
+import { signOut, verifiedEmail } from '../auth';
+import { APP_NAME, STORAGE_PREFIX } from '../config';
+import { loadDemoShelf } from '../demo';
+import { loadShelf, type Book, type Shelf as ShelfData } from '../library';
+import { bookPageUrl, forgetPages } from '../pages';
+import { prefersReducedMotion, readerGeometry, useViewport } from './geometry';
+import { Lift, type Origin } from './Lift';
+import { DemoManage } from './DemoManage';
+import { Manage } from './Manage';
+import { Reader } from './Reader';
+import { Shelf } from './Shelf';
+
+type Phase =
+  | { kind: 'shelf' }
+  | { kind: 'lifting' | 'reading' | 'returning'; book: Book; from: DOMRect; origin: Origin; cover: string | null; flew: boolean };
+
+const LAST_KEY = `${STORAGE_PREFIX}last`;
+const PREFETCH_COVERS = 8;
+
+function greeting(user: User): string {
+  const h = new Date().getHours();
+  const part = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const first = user.displayName?.split(/\s+/)[0];
+  return first ? `${part}, ${first}` : part;
+}
+
+/** The cover, fetched and decoded; null when it cannot be had. */
+async function coverOf(book: Book): Promise<string | null> {
+  if (!book.edition) return null;
+  const u = await bookPageUrl(book, 0);
+  const img = new Image();
+  img.src = u;
+  await img.decode().catch(() => {});
+  return u;
+}
+
+/** The library of a signed-in person, or the sample library (`demo`: no user, no Firestore, no Worker). */
+export function Library({ user, demo, onLeave }: { user: User | null; demo?: boolean; onLeave?: () => void }) {
+  const email = demo ? null : verifiedEmail(user);
+  const [shelf, setShelf] = useState<ShelfData | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>({ kind: 'shelf' });
+  const [managing, setManaging] = useState(false);
+  const [lastId, setLastId] = useState(() => localStorage.getItem(LAST_KEY));
+  const { vw, vh } = useViewport();
+  const geometry = readerGeometry(vw, vh);
+
+  const reload = useCallback(async () => {
+    if (!email && !demo) return;
+    try {
+      setShelf(demo ? await loadDemoShelf() : await loadShelf(email!));
+      setProblem(null);
+    } catch {
+      setProblem('The shelf could not be reached. Check the connection and try again.');
+    }
+  }, [email, demo]);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  // The first covers, fetched once the shelf is up, so a book leaves the shelf with its cover on.
+  // Capped: the page cache holds 48 images, shared with the reader.
+  useEffect(() => {
+    if (!shelf) return;
+    const later = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300));
+    later(() => {
+      for (const b of shelf.books.slice(0, PREFETCH_COVERS)) if (b.edition) void bookPageUrl(b, 0).catch(() => {});
+    });
+  }, [shelf]);
+
+  const open = (book: Book, from: DOMRect, origin: Origin) => {
+    if (phase.kind !== 'shelf') return;
+    localStorage.setItem(LAST_KEY, book.id);
+    const flew = !prefersReducedMotion();
+    // It leaves at once; a cover still on its way is put on in flight.
+    setPhase({ kind: flew ? 'lifting' : 'reading', book, from, origin, cover: null, flew });
+    void coverOf(book)
+      .catch(() => null)
+      .then((cover) => cover && setPhase((p) => (p.kind !== 'shelf' && p.book.id === book.id && !p.cover ? { ...p, cover } : p)));
+  };
+
+  const closed = () => {
+    if (phase.kind !== 'reading') return;
+    setLastId(phase.book.id);
+    if (!phase.flew) return setPhase({ kind: 'shelf' });
+    // Back to where it stands now: a spine, or the face-out place if it is the featured book.
+    const spot = document.querySelector(`[data-book-cover="${phase.book.id}"] .cover`) ?? document.querySelector(`[data-book="${phase.book.id}"]`);
+    const origin: Origin = spot?.classList.contains('cover') ? 'cover' : 'spine';
+    setPhase({ ...phase, kind: 'returning', from: spot?.getBoundingClientRect() ?? phase.from, origin });
+  };
+
+  if (!email && !demo) {
+    return (
+      <div className="room">
+        <div className="welcome">
+          <div className="welcome-card">
+            <p>This account's email address is not verified, so no books can be shown.</p>
+            <button className="quiet-button" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const books = shelf?.books ?? [];
+  const readable = books.filter((b) => b.edition?.files.length);
+  const reading = readable.find((b) => b.id === lastId);
+  const publishedAt = (b: Book) => {
+    const p = b.edition?.published;
+    return p ? ('toMillis' in p ? p.toMillis() : p.getTime()) : 0;
+  };
+  const newest = [...readable].sort((a, b) => publishedAt(b) - publishedAt(a))[0];
+  const featured = reading ? { book: reading, label: 'reading now' } : newest ? { book: newest, label: 'new on the shelf' } : null;
+  const away = phase.kind === 'shelf' ? null : phase.book.id;
+
+  return (
+    <div className="room">
+      <header className="topbar">
+        <div className="brand">
+          <h1>{APP_NAME}</h1>
+          <span className="greeting">{demo ? 'sample books' : user && greeting(user)}</span>
+        </div>
+        <div className="top-actions">
+          {demo && (
+            <>
+              <button className="quiet-button" onClick={() => setManaging(true)}>
+                Manage
+              </button>
+              <button className="quiet-button" onClick={onLeave}>
+                Sign in
+              </button>
+            </>
+          )}
+          {!demo && shelf?.owner && (
+            <button className="quiet-button" onClick={() => setManaging(true)}>
+              Manage
+            </button>
+          )}
+          {!demo && (
+            <button
+              className="quiet-button"
+              onClick={() => {
+                forgetPages();
+                void signOut();
+              }}
+            >
+              Sign out
+            </button>
+          )}
+        </div>
+      </header>
+
+      {demo && <p className="demo-note">Every book here is made up, to show how the library works. A family's own books open only for the people they are shared with.</p>}
+
+      <main>
+        {problem && (
+          <p className="error-line" style={{ textAlign: 'center' }}>
+            {problem}{' '}
+            <button className="link-button" onClick={() => void reload()}>
+              Try again
+            </button>
+          </p>
+        )}
+        {shelf ? <Shelf books={books} featured={featured} away={away} owner={shelf.owner} onOpen={open} /> : !problem && <div className="bookcase" style={{ minHeight: 280 }} aria-busy="true" />}
+      </main>
+
+      {(phase.kind === 'lifting' || phase.kind === 'returning') && (
+        <Lift
+          key={phase.kind}
+          book={phase.book}
+          from={phase.from}
+          origin={phase.origin}
+          cover={phase.cover}
+          geometry={geometry}
+          direction={phase.kind === 'lifting' ? 'out' : 'back'}
+          onDone={() => setPhase((p) => (p.kind === 'lifting' ? { ...p, kind: 'reading' } : { kind: 'shelf' }))}
+        />
+      )}
+      {phase.kind === 'reading' && <Reader book={phase.book} geometry={geometry} cover={phase.cover} onClosed={closed} />}
+
+      {managing && demo && shelf && (
+        <DemoManage
+          books={books}
+          onClose={() => setManaging(false)}
+          onAdd={(book) => setShelf((s) => (s ? { ...s, books: [...s.books.filter((b) => b.id !== book.id), book] } : s))}
+          onRemove={(id) => setShelf((s) => (s ? { ...s, books: s.books.filter((b) => b.id !== id) } : s))}
+        />
+      )}
+      {managing && !demo && email && shelf?.owner && (
+        <Manage
+          me={email}
+          books={books}
+          onClose={() => setManaging(false)}
+          onChanged={() => void reload()}
+        />
+      )}
+    </div>
+  );
+}

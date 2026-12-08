@@ -1,0 +1,13 @@
+{
+  "firebaseProjectId": "",
+  "firebaseApiKey": "",
+  "firebaseAppId": "",
+  "googleClientId": "",
+  "workerName": "story-shelf-pages",
+  "pagesUrl": "https://story-shelf-pages.<subdomain>.workers.dev",
+  "appOrigins": [
+    "https://<project>.web.app"
+  ],
+  "kvNamespaceId": "",
+  "samples": true
+}

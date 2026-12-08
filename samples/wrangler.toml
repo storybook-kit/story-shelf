@@ -1,0 +1,12 @@
+# The demo's sample books (README "The demo"): a static-assets Worker serving demo/ to anyone.
+# Kept off Firebase Hosting so the public sample can never use the family app's Hosting quota;
+# Cloudflare serves static assets free, with no bandwidth limit. No script runs here.
+name = "story-shelf-samples"  # deploy.config.json samplesWorkerName replaces it
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "../demo"
+# A missing file is a real 404, never the app's HTML.
+not_found_handling = "none"

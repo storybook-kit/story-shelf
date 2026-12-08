@@ -1,0 +1,41 @@
+{
+  "name": "story-shelf",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3010",
+    "build": "vite build",
+    "preview": "vite preview --port=4180",
+    "lint": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p worker/tsconfig.json",
+    "test": "bun test src worker",
+    "test:rules": "firebase emulators:exec --only firestore,auth --project demo-storybooks 'bun test ./rules-test'",
+    "e2e": "firebase emulators:exec --only firestore,auth --project demo-storybooks 'playwright test'",
+    "worker:dev": "wrangler dev --config worker/wrangler.toml",
+    "deploy": "bun scripts/deploy.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5.3.0",
+    "@fontsource/caveat": "^5.3.0",
+    "firebase": "^13.4.0",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@playwright/test": "^1.65.2",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "firebase-tools": "^15.38.1",
+    "pdf-lib": "^1.17.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "wrangler": "^4.171.0"
+  }
+}

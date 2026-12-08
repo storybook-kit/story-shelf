@@ -1,0 +1,211 @@
+# Story Shelf
+
+A private library for a family's finished storybooks: a warm bookshelf where you take a book
+off the shelf, open it, and read it page by page. An installable web app (PWA) for phones,
+tablets and computers.
+
+This repository is the app, open source. A family's books never enter it: they live in the
+owner's Google Drive and reach a reader only through the page Worker, after sign-in and a
+per-book check. Each deployment keeps its own settings (`deploy.config.json`) outside this
+repository. The demo's sample books in `demo/` are invented and public by design.
+
+## How access works
+
+| Who | Signs in with | Sees |
+|---|---|---|
+| Owners | Google | every book; manages books, readers and owners |
+| Invited readers | Google, with the address they were invited at | only the books turned on for them |
+| Anyone else | | the sign-in page and the sample library (invented books only); a signed-in stranger sees an empty shelf |
+
+- **Firestore security rules** (`firestore.rules`) decide everything. `meta/access` lists the
+  owners, `access/{email}` lists the books one reader may open, `books/{id}` holds a book's title,
+  cloth colour, order and current edition. A reader can read their own grant and the books in it,
+  nothing else, and cannot list the shelf. Only verified emails count.
+- **Pages live in the owner's Drive**, in a folder this app made with the `drive.file` scope.
+  Nothing is shared from Drive, publicly or with anyone.
+- **The page Worker** (`worker/`, Cloudflare) serves one page image to one reader. It reads
+  `books/{id}` from Firestore with the reader's own ID token, so the rules decide; a refused or
+  missing book is the same 404, and Drive is never asked. It trusts a yes for two minutes, so a
+  removed reader loses access within two minutes (pages already viewed stay in that browser's
+  cache for up to a week).
+- **Hosting serves only the app shell.** It holds no book content; `robots.txt` and a `noindex`
+  tag keep it out of search engines. The demo's invented sample books are public by design and
+  come from their own Worker (see "The demo"), not from Hosting.
+
+## Publishing a book
+
+Owners open **Manage**, connect Google Drive once, and choose **Add a book** with the book's
+digital-edition PDF from the device, or **Add from Drive** to pick it in Google Drive (the browser
+downloads the picked file with a short-lived `drive.file` token, which reaches only files picked in
+this app). The browser draws each PDF page with pdf.js, cuts each two-page spread into
+its left and right pages (1600 px square, WebP), and uploads them through the Worker. The shelf
+switches to the new pages only when every page is in; **Replace with a new PDF** or **Replace from
+Drive** moves the old edition's pages to Drive's bin.
+
+The digital editions this expects: square pages, a single cover, two-page spreads, a single back
+cover.
+
+## Reading
+
+- Tap a spine: the book slides off the shelf and lands closed, on its cover. Tap the cover or
+  **Open the book** (**Continue reading** when there is a saved place) to open it.
+- Turn pages by tapping the right or left side, swiping, the arrow keys, or Next and Back.
+- Wide screens show two-page spreads; a phone held upright shows one page at a time.
+- The app remembers each reader's place per book and edition, and the book last read stands
+  face-out on the shelf.
+- With reduced motion set on the device, books open and pages change without animation.
+
+## The demo
+
+**Look around with sample books** on the sign-in page (or `/sample`) opens a sample library
+without signing in. It holds invented books only, made for the demo, and shows the whole app:
+
+- the shelf and the reader;
+- a book in several art editions, switched at the same page;
+- Manage, where **Add a book** draws a PDF into pages in that tab only. Nothing is uploaded, and
+  Drive and sharing are shown but cannot be used.
+
+The sample books live in `demo/` and are public by design. A static-assets Worker
+(`samples/wrangler.toml`, deployed by `bun run deploy` when `deploy.config.json` has `"samples": true`)
+serves them to anyone. They never touch Hosting, so the public sample cannot use up the family
+app's Hosting quota. The sample library never asks Firestore or the page Worker for anything
+(`e2e/demo.spec.ts` checks it), and a signed-out visitor can read no family book (`rules-test/`,
+`worker/test/`).
+
+Its name is `samples/wrangler.toml`'s unless `samplesWorkerName` names another, and its address is
+its workers.dev address on the page Worker's account unless `samplesUrl` names another. To turn the demo off, set `"samples": false` in `deploy.config.json` and deploy. The sign-in page
+then shows no sample link and `/sample` signs in as usual. `bunx wrangler delete --name <samples
+worker>` takes the files down too.
+
+Bundles (format `story-shelf-demo/1`, `src/demo-format.ts`):
+
+| Path | What |
+|---|---|
+| `demo/shelf.json` | every book and its editions, each with a content hash; written by the script |
+| `demo/<book>/<edition>/manifest.json` | title, cloth, order, edition label, optional rank, the page list, total bytes |
+| `demo/<book>/<edition>/p000.webp` … | pages in reading order: cover, single pages, back cover |
+| `demo/_headers` | the headers the Worker sends: CORS, a day's cache, `noindex` |
+
+```sh
+bun scripts/demo-bundle.ts add --invented --book <id> --title "<title>" --edition <id> --label "<label>" \
+  [--cloth #rrggbb] [--shelf-order n] [--edition-rank n] [--replace] (--pdf proof.pdf | --images <folder>)
+bun scripts/demo-bundle.ts remove --book <id> [--edition <id>] [--yes]
+bun scripts/demo-bundle.ts shelf
+```
+
+- `add` refuses to run without `--invented`, and to overwrite an edition without `--replace`. It
+  builds the edition aside and moves it in only once every page is made and checked.
+- `remove` only lists what it would delete until it is given `--yes`.
+- URLs carry the edition's content hash (`?v=`), so a replaced book never mixes cached pages.
+
+- `--pdf` takes the digital-edition shape. `--images` takes one file per PDF page, in name order,
+  and cuts any image at least 1.8 times as wide as it is tall into two pages.
+- Pages come out as the live app's pages: square, 1600 px, WebP quality 82.
+- `--shelf-order` (the manifest's `order`) places the book on the shelf; every edition of a book
+  carries the same one. `--edition-rank` (the manifest's optional `rank`) orders a book's editions:
+  the lowest leads and opens by default, then unranked editions by id.
+- Bundles made elsewhere in this format can be copied into `demo/` as they are. `shelf`
+  checks every bundle before it writes `shelf.json`, since everything in that folder is published:
+  pages `p000.webp` on in order, each a 1600 px square WebP; `bytes` matching the files; no file the
+  manifest does not list; and a book's editions agreeing on title, cloth, order and page count.
+- It needs `pdftoppm` (`brew install poppler`) and `cwebp` (`brew install webp`).
+- `bun scripts/demo-placeholders.ts` remakes the placeholder books from `e2e/make-book.ts`.
+
+**Bandwidth.** Cloudflare serves a Worker's static assets free, with no bandwidth limit, and the
+samples Worker runs no script, so a visit costs no Worker request either. Pages load only as a
+reader reaches them and are cached by the browser for a day. `bytes` in each manifest is what one
+full read of that edition transfers; the script prints it. Illustrated pages run about 150 to
+350 KB each, so a 32-page edition is about 5 to 11 MB per full read. Hosting serves only the app
+shell, about 0.5 MB per first visit, the same as before the demo.
+
+## Development
+
+Requires bun and Java 21 (for the Firebase emulators).
+
+```sh
+bun install
+bun run lint           # TypeScript, app and Worker
+bun run test           # unit tests: Worker routes and access, flip-book arithmetic
+bun run test:rules     # Firestore rules, and the Worker reading through them, on the emulator
+bun run e2e            # browser tests: publish, share, read, on desktop and phone sizes
+```
+
+`bun run e2e` builds the app against the emulators (project `demo-storybooks`) and runs
+`scripts/dev-pages.ts`, the real Worker handler with Google and Drive stood in for, and
+`scripts/dev-samples.ts`, which serves `demo/` on its own origin (port 8788) as the samples Worker
+does. The test books are invented PDFs made by `e2e/make-book.ts`; no family book is used in tests.
+
+A local run by hand: start the emulators (`bunx firebase emulators:start --project demo-storybooks`),
+`bun scripts/seed-emulator.ts you@example.test`, `bun scripts/dev-pages.ts`,
+`bun scripts/dev-samples.ts`, then
+`cp .env.example .env.development.local && bun run dev` and sign in from the console with
+`await __testSignIn('you@example.test', 'You')`.
+
+## Setting up
+
+Everything runs on free plans with no card: Firebase Spark (sign-in, Firestore, Hosting),
+Cloudflare Workers and KV, and Drive storage in the owner's account. Deploys run from the owner's
+Mac with the owner's own `firebase` and `wrangler` sign-ins, so no deploy credential is stored in
+GitHub. CI here runs the checks only and deploys nothing.
+
+One time, by the owner:
+
+1. **Firebase project** on the Spark plan, all from the command line:
+   - `bunx firebase projects:create <id>`, `bunx firebase apps:create WEB "Story Shelf" --project <id>`
+     (`apps:sdkconfig` prints the API key and app id);
+   - `gcloud firestore databases create --location=nam5 --project <id>`;
+   - `gcloud services enable drive.googleapis.com picker.googleapis.com --project <id>` (the Worker
+     stores pages through the Drive API, and **Add from Drive** opens Google's file picker);
+   - a browser key for the picker, since Firebase's own key refuses another API (`bun run deploy`
+     reads it from the project by this name, so it is never committed):
+     `gcloud services api-keys create --project <id> --display-name "Story Shelf picker"
+     --api-target=service=picker.googleapis.com --api-target=service=drive.googleapis.com`.
+     No website restriction: the picker checks the key from Google's side, and a referrer limit
+     makes it answer "The API developer key is invalid". The key reaches only those two APIs, and
+     Drive with a key alone sees nothing private;
+   - Google sign-in: in a scratch folder, a `firebase.json` with
+     `{"auth":{"providers":{"googleSignIn":{"oAuthBrandDisplayName":"Story Shelf","supportEmail":"<you>","authorizedRedirectUris":["https://<id>.firebaseapp.com/__/auth/handler"]}}}}`,
+     then `bunx firebase deploy --only auth --project <id>`. This creates the consent screen and
+     the OAuth web client (its id is `googleClientId`). It stays out of this repo's `firebase.json`
+     because it names a person;
+   - the Hosting origin on that client (One Tap and the Drive connect need it), with
+     [gconsole](https://github.com/piekstra/gconsole-cli):
+     `gconsole --profile <p> clients origins add --project <id> <client id> https://<id>.web.app --force`;
+   - `gconsole --profile <p> audience show --project <id>` must say `in_production`, or the Drive
+     grant expires after 7 days.
+2. **Cloudflare**: `bunx wrangler kv namespace create story-shelf`.
+3. **deploy.config.json**: copy `deploy.config.example.json` to where the deployment keeps its
+   settings (a private repository or folder of its own; this repository ignores the file) and
+   fill it in. None of these values is a secret (a Firebase web config ships in every page by
+   design); the secrets stay in the Worker. `workerName` names the page Worker, and `"samples"`
+   turns the demo on or off (see "The demo").
+4. **Deploy**: `bun run deploy -- --config <path to deploy.config.json>` from a clean checkout of
+   a commit on `origin/main` (lint, unit tests, build, then the sample books, Hosting, the
+   Firestore rules and the page Worker). `--dry-run` checks and builds only.
+5. **The Worker's secrets**, once it exists after the first deploy:
+   `bun scripts/worker-secrets.ts client-secret <id> --config <path>` (reads the OAuth web client's
+   secret from Firebase Auth with your gcloud sign-in and pipes it to `wrangler secret put`,
+   unprinted) and `bun scripts/worker-secrets.ts seal-key --config <path>`. It refuses to replace a
+   key already set; with `--replace` it does, and the stored Drive connection must then be
+   connected again in Manage.
+6. **First owner**: `bun scripts/admin.ts owners <project-id> <your email>`. Further owners and
+   readers are added in the app.
+
+## Structure
+
+| Path | What |
+|---|---|
+| `src/ui/` | the screens: sign-in, shelf, the flying book, the reader, Manage |
+| `src/flip.ts` | the flip-book's arithmetic (leaves, faces, stacking, labels) |
+| `src/library.ts` | Firestore reads and owner writes |
+| `src/pages.ts` | page images from the Worker |
+| `src/publish.ts` | PDF to page images to Drive |
+| `worker/` | the page Worker |
+| `firestore.rules`, `rules-test/` | the rules and their emulator tests |
+| `scripts/` | deploy, local page and sample servers, the sample-book bundler, emulator seeding, owner bootstrap, icons |
+| `demo/`, `samples/` | the demo's invented sample books and the static Worker that serves them |
+
+## License
+
+Copyright (C) 2026 Caleb Piekstra. Licensed under the GNU Affero General Public License,
+version 3 only (AGPL-3.0-only); see LICENSE.

@@ -1,0 +1,37 @@
+# Story Shelf: working rules
+
+A private reading app for a family's storybooks, published as open source. README.md describes how
+it works; these are the rules for changing it.
+
+## Public repository (non-negotiable)
+
+- This repository is public. A library's books are private family material: no book file, page
+  image, manuscript text or screenshot of a real page goes into it, a PR, an issue, a log or a
+  test. Tests use the invented books from `e2e/make-book.ts`.
+- The one kind of book content here is the demo's sample books in `demo/`. They are invented for
+  the demo (made-up characters and places, nothing from a family's book), served to anyone by their
+  own static Worker (`samples/wrangler.toml`, never Hosting), and checked by
+  `bun scripts/demo-bundle.ts shelf` before they are published. The sample library (`/sample`) asks
+  Firestore and the page Worker for nothing.
+- No deployment's settings or people: `deploy.config.json` is ignored here and lives with the
+  deployment (README "Setting up"). Invented addresses and names in tests (`example.test`). No
+  real email address, project id, client id or Worker address in code, docs or commit messages.
+- Access is enforced server-side. A change that hides something in the UI also needs the rule or
+  Worker check that refuses it, with a test in `rules-test/` or `worker/test/`.
+- Nothing may need a paid plan. Secrets live only in the Worker (`wrangler secret put`).
+
+## Checks before a PR
+
+```sh
+bun run lint && bun run test && bun run test:rules && bun run e2e
+```
+
+CI runs the same. Browser tests run against the emulators and the stand-in Drive
+(`scripts/dev-pages.ts`), never a real deployment. Look at the screenshots `e2e` writes to
+`test-results/shots/` when a screen changes.
+
+## Conventions
+
+- localStorage keys start with `storyshelf:` (`STORAGE_PREFIX`).
+- The app's name is `APP_NAME` in `src/config.ts`, repeated in `index.html` and `vite.config.ts`.
+- Motion respects `prefers-reduced-motion`.

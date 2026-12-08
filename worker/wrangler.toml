@@ -1,0 +1,20 @@
+# The page Worker. Secrets (never in this file): GOOGLE_CLIENT_SECRET, SEAL_KEY
+#   bun scripts/worker-secrets.ts client-secret <project-id>; bun scripts/worker-secrets.ts seal-key
+name = "story-shelf-pages"  # deploy.config.json workerName replaces it
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+# Filled in when the Firebase project exists (README "Setting up").
+FIREBASE_PROJECT_ID = ""
+GOOGLE_CLIENT_ID = ""
+APP_ORIGINS = ""
+
+[[kv_namespaces]]
+binding = "STORE"
+id = ""
+
+[observability]
+enabled = true

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.wrangler/
+test-results/
+playwright-report/
+*.log
+.firebase/
+worker/wrangler.deploy.toml
+# A deployment's settings live with the deployment, never in this repository.
+deploy.config.json
