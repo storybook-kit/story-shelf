@@ -17,7 +17,7 @@ function sendProblem(code: string): string {
   if (code === 'auth/invalid-email' || code === 'auth/missing-email') return "That doesn't look like an email address.";
   if (code === 'auth/quota-exceeded') return 'Too many sign-in links have gone out today. Please try again tomorrow, or sign in with Google.';
   if (code === 'auth/too-many-requests') return 'Too many tries for now. Please wait a little and try again.';
-  if (code === 'auth/operation-not-allowed') return 'Sign-in links are not turned on for this library yet.';
+  if (code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-continue-uri') return 'Sign-in links are not turned on for this library yet.';
   return 'The link could not be sent. Please try again.';
 }
 
@@ -88,18 +88,13 @@ export function SignIn({ onDemo }: { onDemo: () => void }) {
     }
   }
 
-  const emailField = (label: string) => (
-    <input
-      ref={field}
-      className="field"
-      type="email"
-      required
-      autoComplete="email"
-      placeholder="Your email address"
-      aria-label={label}
-      value={email}
-      onChange={(e) => setEmail(e.target.value)}
-    />
+  const emailField = (
+    <>
+      <label className="field-label" htmlFor="link-email">
+        Your email address
+      </label>
+      <input ref={field} id="link-email" className="field" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+    </>
   );
 
   return (
@@ -126,9 +121,20 @@ export function SignIn({ onDemo }: { onDemo: () => void }) {
               }}
             >
               <p>To finish signing in, type the email address this link was sent to.</p>
-              {emailField('The email address the link was sent to')}
+              {emailField}
               <button className="primary-button" type="submit" disabled={busy}>
                 Sign in
+              </button>
+              <button
+                className="link-button"
+                type="button"
+                onClick={() => {
+                  forgetLink();
+                  setProblem(null);
+                  setStage('start');
+                }}
+              >
+                Use Google, or ask for a new link
               </button>
             </form>
           )}
@@ -157,7 +163,7 @@ export function SignIn({ onDemo }: { onDemo: () => void }) {
               {emailForm ? (
                 <form className="email-link" onSubmit={(e) => void send(e)}>
                   <p>We'll email a sign-in link to the address your invitation was sent to. Open it on this device.</p>
-                  {emailField('Your email address')}
+                  {emailField}
                   <button className="primary-button" type="submit" disabled={busy}>
                     Email me a link
                   </button>

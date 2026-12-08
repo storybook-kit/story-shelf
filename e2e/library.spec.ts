@@ -243,12 +243,17 @@ test('a reader without a Google account signs in with a link sent to their email
   const phoneContext = await browser.newContext(info.project.use);
   const phone = await phoneContext.newPage();
   await phone.goto(first);
-  const confirm = phone.getByLabel('The email address the link was sent to');
+  const confirm = phone.getByLabel('Your email address');
   await expect(confirm).toBeFocused();
   await confirm.fill('someone.else@example.test');
   await phone.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(phone.getByRole('alert')).toHaveText("That isn't the address the link was sent to.");
   await shot(phone, 'link-2-confirm');
+  // There is a way back to the welcome, and the link stays usable.
+  await phone.getByRole('button', { name: 'Use Google, or ask for a new link' }).click();
+  await expect(phone.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  expect(new URL(phone.url()).search).toBe('');
+  await phone.goto(first);
   await confirm.fill(GRAN);
   await phone.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(phone.getByRole('button', { name: 'Open A Song for the Garden' })).toBeVisible({ timeout: 10_000 });
@@ -265,14 +270,19 @@ test('a reader without a Google account signs in with a link sent to their email
   const laterContext = await browser.newContext(info.project.use);
   const later = await laterContext.newPage();
   await later.goto(first);
-  await later.getByLabel('The email address the link was sent to').fill(GRAN);
+  await later.getByLabel('Your email address').fill(GRAN);
   await later.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(later.getByRole('alert')).toHaveText('That link has expired or was already used. You can ask for a new one.');
   await expect(later.getByLabel('Your email address')).toBeVisible();
   expect(new URL(later.url()).search).toBe('');
   await laterContext.close();
 
-  // On the device that asked, a new link signs in with no more typing.
+  // On the device that asked, the used link is refused, and the address kept for it goes too.
+  await tablet.goto(first);
+  await expect(tablet.getByRole('alert')).toHaveText('That link has expired or was already used. You can ask for a new one.');
+  expect(await tablet.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('link-email')))).toEqual([]);
+
+  // There, a new link signs in with no more typing.
   await tablet.getByLabel('Your email address').fill(GRAN);
   await tablet.getByRole('button', { name: 'Email me a link' }).click();
   await expect(tablet.locator('.sent-line')).toContainText('Sent.');
