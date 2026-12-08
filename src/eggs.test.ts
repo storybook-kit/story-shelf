@@ -88,35 +88,46 @@ test('a dark page is a night-time scene', () => {
   expect(isNightScene([])).toBe(false);
 });
 
+const WHO = 'reader-a';
+
 describe('the bookplate', () => {
   test('counts openings from the first day, and finds the favourite page', () => {
     const store = memory();
     const b = book();
-    expect(readRecord(b, store)).toBeNull();
-    countOpening(b, new Date(2026, 11, 8), store);
-    const rec = countOpening(b, new Date(2026, 11, 9), store);
+    expect(readRecord(b, WHO, store)).toBeNull();
+    countOpening(b, WHO, new Date(2026, 11, 8), store);
+    const rec = countOpening(b, WHO, new Date(2026, 11, 9), store);
     expect(rec).toMatchObject({ opens: 2, since: '2026-12-08' });
-    addDwell(b, [1, 2], 6_000, store);
-    addDwell(b, [2], 3_000, store);
-    expect(favouritePage(readRecord(b, store)!)).toBe(2);
+    addDwell(b, WHO, [1, 2], 6_000, store);
+    addDwell(b, WHO, [2], 3_000, store);
+    expect(favouritePage(readRecord(b, WHO, store)!)).toBe(2);
   });
 
   test('a moment is no favourite, and one long look is capped', () => {
     const store = memory();
     const b = book();
-    countOpening(b, new Date(), store);
-    addDwell(b, [1], 2_000, store);
-    expect(favouritePage(readRecord(b, store)!)).toBeNull();
-    addDwell(b, [3], 60 * 60_000, store);
-    addDwell(b, [2], 6 * 60_000, store);
-    expect(favouritePage(readRecord(b, store)!)).toBe(2);
+    countOpening(b, WHO, new Date(), store);
+    addDwell(b, WHO, [1], 2_000, store);
+    expect(favouritePage(readRecord(b, WHO, store)!)).toBeNull();
+    addDwell(b, WHO, [3], 60 * 60_000, store);
+    addDwell(b, WHO, [2], 6 * 60_000, store);
+    expect(favouritePage(readRecord(b, WHO, store)!)).toBe(2);
   });
 
   test('another edition starts the page times again, keeping the openings', () => {
     const store = memory();
-    countOpening(book(), new Date(), store);
-    addDwell(book(), [1], 9_000, store);
+    countOpening(book(), WHO, new Date(), store);
+    addDwell(book(), WHO, [1], 9_000, store);
     const next = book({ edition: { ...book().edition!, version: 'e2' } });
-    expect(readRecord(next, store)).toMatchObject({ opens: 1, dwell: {} });
+    expect(readRecord(next, WHO, store)).toMatchObject({ opens: 1, dwell: {} });
+  });
+
+  test('two people on one device each have their own record', () => {
+    const store = memory();
+    countOpening(book(), WHO, new Date(), store);
+    countOpening(book(), WHO, new Date(), store);
+    expect(readRecord(book(), 'reader-b', store)).toBeNull();
+    expect(countOpening(book(), 'reader-b', new Date(), store).opens).toBe(1);
+    expect(readRecord(book(), WHO, store)?.opens).toBe(2);
   });
 });

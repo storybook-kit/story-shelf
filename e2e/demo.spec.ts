@@ -155,6 +155,7 @@ test('curiosities: hidden delights in the sample library, none in the way of rea
   await page.keyboard.press('Escape');
   await expect(plate).toHaveCount(0);
   await expect(reader).toBeVisible();
+  await expect(reader.locator('.stage')).toBeFocused();
 
   // Fireflies come out on the night-time spread after a while.
   await reader.getByRole('button', { name: 'Open the book' }).click();

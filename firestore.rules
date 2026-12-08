@@ -59,6 +59,29 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // A special day: "MM-DD" and a note of 1 to 80 characters (src/eggs.ts cleanDays).
+    function validDay(d) {
+      return d is map
+        && d.keys().hasOnly(['on', 'note'])
+        && d.on is string
+        && d.on.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && d.note is string
+        && d.note.size() > 0
+        && d.note.size() <= 80;
+    }
+
+    // At most six; rules have no loops, so each place is checked in turn.
+    function validDays(ds) {
+      return ds is list
+        && ds.size() <= 6
+        && (ds.size() < 1 || validDay(ds[0]))
+        && (ds.size() < 2 || validDay(ds[1]))
+        && (ds.size() < 3 || validDay(ds[2]))
+        && (ds.size() < 4 || validDay(ds[3]))
+        && (ds.size() < 5 || validDay(ds[4]))
+        && (ds.size() < 6 || validDay(ds[5]));
+    }
+
     match /books/{bookId} {
       allow get: if isOwner() || grantedBook(bookId);
       // Listing is for owners; a reader fetches each granted book by id.
@@ -72,7 +95,7 @@ service cloud.firestore {
         && request.resource.data.cloth is string
         && request.resource.data.cloth.matches('^#[0-9a-fA-F]{6}$')
         && request.resource.data.order is number
-        && (!('days' in request.resource.data) || (request.resource.data.days is list && request.resource.data.days.size() <= 6));
+        && (!('days' in request.resource.data) || validDays(request.resource.data.days));
       allow delete: if isOwner();
     }
 

@@ -31,18 +31,24 @@ days.
 
 ## Kept on the device
 
-The bookplate's record (how often a book was opened, and which page was read longest) is counted in
-the browser and kept in its storage (`storyshelf:record:<book>`). It is never sent anywhere. A
-new edition of a book starts a new record. Time on a page counts at most five minutes at a stretch,
-and a page needs eight seconds in all before it can be the one lingered on.
+The bookplate's record (how often a book was opened, since when, and which page was read longest) is
+counted in the browser and kept in its storage, one per reader and book
+(`storyshelf:record:<account>:<book>`), so people who share a device each have their own. It is
+never sent anywhere. A new edition of a book starts the page times again; the opening count and
+first day carry on. Time on a page counts at most five minutes at a stretch, and a page needs eight
+seconds in all before it can be the one lingered on.
 
 ## Kind to every reader
 
 - Nothing flashes, and nothing makes a sound.
 - With reduced motion set on the device, nothing moves. The fireflies stay still, the books glow
   instead of hopping, and there is no confetti.
-- Nothing takes focus or traps it. The bookplate puts focus on its Close button, and Escape closes
-  the bookplate before it closes the book.
+- Nothing traps focus. The bookplate puts focus on its Close button and gives it back to the book
+  when it closes; Escape closes the bookplate before it closes the book.
+- Evening keeps focus visible: the focus ring turns gold against the dark wall.
+- Three curiosities are found with a pointer only: evening, the magnifier and the bookplate. The
+  plant is a button, the books hop from the keyboard too, → on the back cover finds the bookworm,
+  and the fireflies and special days come to any reader.
 - A screen reader hears each find ("You found a curiosity: ..."). The list reads each hint in full.
 - No curiosity covers a page while it is being read. The found note sits in the gap above the book
   and lasts five seconds.

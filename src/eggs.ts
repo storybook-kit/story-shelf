@@ -154,16 +154,17 @@ export interface ReadingRecord {
   dwell: Record<string, number>;
 }
 
-const recordKey = (id: string) => `${STORAGE_PREFIX}record:${id}`;
+/** A record per reader and book: people who share a device each have their own bookplate. */
+const recordKey = (who: string, id: string) => `${STORAGE_PREFIX}record:${who}:${id}`;
 const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 /** One look at a page counts for at most this long, so a book left open overnight is no favourite. */
 export const DWELL_CAP_MS = 5 * 60_000;
 /** A favourite page has held a reader at least this long. */
 export const FAVOURITE_MS = 8_000;
 
-export function readRecord(book: Book, store: Store = localStorage): ReadingRecord | null {
+export function readRecord(book: Book, who: string, store: Store = localStorage): ReadingRecord | null {
   try {
-    const raw = JSON.parse(store.getItem(recordKey(book.id)) ?? 'null') as ReadingRecord | null;
+    const raw = JSON.parse(store.getItem(recordKey(who, book.id)) ?? 'null') as ReadingRecord | null;
     if (!raw || typeof raw.opens !== 'number' || typeof raw.since !== 'string') return null;
     const v = book.edition?.version ?? '';
     return { v, opens: raw.opens, since: raw.since, dwell: raw.v === v && raw.dwell && typeof raw.dwell === 'object' ? raw.dwell : {} };
@@ -172,30 +173,30 @@ export function readRecord(book: Book, store: Store = localStorage): ReadingReco
   }
 }
 
-function writeRecord(book: Book, rec: ReadingRecord, store: Store) {
+function writeRecord(book: Book, who: string, rec: ReadingRecord, store: Store) {
   try {
-    store.setItem(recordKey(book.id), JSON.stringify(rec));
+    store.setItem(recordKey(who, book.id), JSON.stringify(rec));
   } catch {
     // Storage full or refused: the bookplate just knows less.
   }
 }
 
 /** Counts one opening of the book. */
-export function countOpening(book: Book, now: Date, store: Store = localStorage): ReadingRecord {
-  const rec = readRecord(book, store) ?? { v: book.edition?.version ?? '', opens: 0, since: isoDay(now), dwell: {} };
+export function countOpening(book: Book, who: string, now: Date, store: Store = localStorage): ReadingRecord {
+  const rec = readRecord(book, who, store) ?? { v: book.edition?.version ?? '', opens: 0, since: isoDay(now), dwell: {} };
   const next = { ...rec, opens: rec.opens + 1 };
-  writeRecord(book, next, store);
+  writeRecord(book, who, next, store);
   return next;
 }
 
 /** Adds time spent looking at `pages` (story pages only; the caller leaves out the covers). */
-export function addDwell(book: Book, pages: number[], ms: number, store: Store = localStorage): void {
-  const rec = readRecord(book, store);
+export function addDwell(book: Book, who: string, pages: number[], ms: number, store: Store = localStorage): void {
+  const rec = readRecord(book, who, store);
   if (!rec || pages.length === 0 || ms <= 0) return;
   const add = Math.min(ms, DWELL_CAP_MS);
   const dwell = { ...rec.dwell };
   for (const p of pages) dwell[p] = (dwell[p] ?? 0) + add;
-  writeRecord(book, { ...rec, dwell }, store);
+  writeRecord(book, who, { ...rec, dwell }, store);
 }
 
 /** The page a reader has spent longest on, once it has held them a while; the lower page on a tie. */

@@ -32,7 +32,7 @@ function SpecialDays({ days, onChange }: { days: SpecialDay[]; onChange: (days: 
   return (
     <fieldset className="special-days">
       <legend>Special days</legend>
-      <p className="muted">On these days each year, opening the book shows your note above it, with a little confetti. Only the people this book is shared with see it.</p>
+      <p className="muted">On these days each year, opening the book shows your note by its title while it is on its cover, with a little confetti (none for readers who ask for less motion). Only the people this book is shared with see it.</p>
       {days.map((d, i) => {
         const month = Number(d.on.slice(0, 2));
         const day = Number(d.on.slice(3));

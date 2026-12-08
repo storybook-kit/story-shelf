@@ -1224,6 +1224,11 @@ button {
   border-color: rgba(251, 246, 236, 0.28);
 }
 
+/* The usual green focus ring is too dark to see against the evening wall. */
+.room.evening :focus-visible {
+  outline-color: var(--gilt);
+}
+
 .room.evening .error-line {
   color: #f2cbb9;
 }
@@ -1370,6 +1375,11 @@ body:has(.reading) .egg-note.shown {
 /* While reading. */
 .reading-bar .title-text {
   cursor: default;
+}
+
+/* Focus comes back to the book after the bookplate, with no ring around the whole stage. */
+.stage:focus {
+  outline: none;
 }
 
 .occasion {

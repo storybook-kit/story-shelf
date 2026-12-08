@@ -83,9 +83,16 @@ describe('books', () => {
   test('special days: owners write at most six; the book’s readers, and only they, read them', async () => {
     const day = (n: number) => ({ on: `01-${String(n).padStart(2, '0')}`, note: 'An invented day' });
     const days = [1, 2, 3, 4, 5, 6].map(day);
-    await assertSucceeds(setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days }));
-    await assertFails(setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days: [...days, day(7)] }));
-    await assertFails(setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days: 'every day' }));
+    const harbour = (d: unknown) => setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days: d });
+    await assertSucceeds(harbour(days));
+    await assertFails(harbour([...days, day(7)]));
+    await assertFails(harbour('every day'));
+    // Each day is checked, wherever it is in the list: its date, its note, and nothing else in it.
+    for (const bad of [{ on: '13-01', note: 'x' }, { on: '1-5', note: 'x' }, { on: '02-30x', note: 'x' }, { on: '03-04', note: '' }, { on: '03-04', note: 'x'.repeat(81) }, { on: '03-04', note: 'x', extra: 1 }, 'a string'])
+      for (const at of [0, 5]) await assertFails(harbour(days.map((d, i) => (i === at ? bad : d))));
+    // Eighty characters, counted as characters, not bytes.
+    await assertSucceeds(harbour([{ on: '02-29', note: 'é'.repeat(80) }]));
+    await assertSucceeds(harbour(days));
     await assertFails(setDoc(doc(as(COUSIN), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days }));
     const read = await assertSucceeds(getDoc(doc(as(COUSIN), 'books/harbour')));
     expect(read.data()?.days).toHaveLength(6);

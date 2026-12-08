@@ -13,6 +13,8 @@ interface Props {
   cover: string | null;
   /** The reader asked to go back; the book closes, then `onClosed`. */
   onClosed: () => void;
+  /** Who is reading (their account id, or the sample library's), for the bookplate's record. */
+  reader: string;
 }
 
 const TURN_MS = 900;
@@ -244,7 +246,7 @@ function Bookplate({ book, record, onClose }: { book: Book; record: ReadingRecor
   );
 }
 
-export function Reader({ book: given, geometry, cover: givenCover, onClosed }: Props) {
+export function Reader({ book: given, geometry, cover: givenCover, onClosed, reader }: Props) {
   // A book in several art editions switches between them at the same place.
   const [art, setArt] = useState(given.edition?.version);
   const book = useMemo(() => {
@@ -280,6 +282,12 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   const [plate, setPlate] = useState<ReadingRecord | null | false>(false);
   const plateOpen = useRef(false);
   plateOpen.current = plate !== false;
+  const stage = useRef<HTMLDivElement>(null);
+  // Closed, the bookplate gives focus back to the book rather than dropping it on the page.
+  const closePlate = useCallback(() => {
+    setPlate(false);
+    stage.current?.focus({ preventScroll: true });
+  }, []);
   const knock = useRef(tapCounter(3));
   const occasion = useMemo(() => occasionFor(given, new Date()), [given]);
   const [confetti, setConfetti] = useState(() => !!occasion && !prefersReducedMotion());
@@ -336,15 +344,15 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   useEffect(() => {
     if (counted.current) return;
     counted.current = true;
-    countOpening(given, new Date());
-  }, [given]);
+    countOpening(given, reader, new Date());
+  }, [given, reader]);
 
   useEffect(() => {
     const shown = showing(turned, pages, mode);
     const story = [shown.left, shown.right].filter((p): p is number => p !== null && p > 0 && p < pages - 1);
     let since = Date.now();
     const flush = () => {
-      addDwell(book, story, Date.now() - since);
+      addDwell(book, reader, story, Date.now() - since);
       since = Date.now();
     };
     const onVisible = () => (document.hidden ? flush() : (since = Date.now()));
@@ -353,7 +361,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
       document.removeEventListener('visibilitychange', onVisible);
       if (!document.hidden) flush();
     };
-  }, [turned, pages, mode, book]);
+  }, [turned, pages, mode, book, reader]);
 
   // A while on the same place, nothing moving: the fireflies come out on a night-time page.
   useEffect(() => {
@@ -407,7 +415,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (closing) return;
-      if (e.key === 'Escape') return plateOpen.current ? setPlate(false) : close();
+      if (e.key === 'Escape') return plateOpen.current ? closePlate() : close();
       if (plateOpen.current) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') (e.preventDefault(), go(turnedRef.current + 1));
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') (e.preventDefault(), go(turnedRef.current - 1));
@@ -416,7 +424,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, close, closing, last]);
+  }, [go, close, closePlate, closing, last]);
 
   const endHold = () => {
     if (hold.current) clearTimeout(hold.current.timer);
@@ -510,7 +518,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
             className="title-text"
             onClick={() => {
               if (!knock.current() || closing) return;
-              setPlate(readRecord(book));
+              setPlate(readRecord(book, reader));
               findEgg('bookplate');
             }}
           >
@@ -545,7 +553,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
         )}
       </div>
 
-      <div className="stage" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
+      <div className="stage" ref={stage} tabIndex={-1} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
         <div className={`book ${mode}`} data-at={turned === 0 ? 'cover' : turned >= last ? 'back' : 'open'} style={{ '--page': `${P}px`, '--cols': mode === 'spread' ? 2 : 1, '--shift': shift } as React.CSSProperties}>
           {leaves.filter(({ i }) => drawn(i)).map(({ i, front, back }) => {
             const isMoving = !!moving && i >= Math.min(moving.from, moving.to) && i < Math.max(moving.from, moving.to);
@@ -591,7 +599,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
         )}
       </div>
 
-      {plate !== false && <Bookplate book={book} record={plate} onClose={() => setPlate(false)} />}
+      {plate !== false && <Bookplate book={book} record={plate} onClose={closePlate} />}
       {lens && <Loupe lens={lens} />}
       {confetti && <Confetti onDone={confettiDone} />}
     </div>

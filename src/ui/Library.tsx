@@ -219,7 +219,7 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
           onDone={() => setPhase((p) => (p.kind === 'lifting' ? { ...p, kind: 'reading' } : { kind: 'shelf' }))}
         />
       )}
-      {phase.kind === 'reading' && <Reader book={phase.book} geometry={geometry} cover={phase.cover} onClosed={closed} />}
+      {phase.kind === 'reading' && <Reader book={phase.book} geometry={geometry} cover={phase.cover} onClosed={closed} reader={demo ? 'sample' : (user?.uid ?? 'signed-out')} />}
 
       {managing && demo && shelf && (
         <DemoManage
