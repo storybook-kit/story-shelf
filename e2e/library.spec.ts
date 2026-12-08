@@ -6,14 +6,30 @@ import { makeBook } from './make-book';
 const OWNER = 'olive.owner@example.test';
 const COUSIN = 'cousin.kim@example.test';
 const STRANGER = 'nobody@example.test';
+const GRAN = 'gran.nogoogle@example.test';
 const FIRESTORE = `http://${process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'}`;
 const PROJECT = 'demo-storybooks';
+const AUTH = `http://${process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099'}`;
 const SHOTS = 'test-results/shots';
 
 async function signIn(page: Page, email: string, name: string) {
   await page.goto('/');
   await page.waitForFunction(() => typeof window.__testSignIn === 'function');
   await page.evaluate(([e, n]) => window.__testSignIn!(e!, n), [email, name]);
+}
+
+/** The latest sign-in link the Auth emulator would have emailed to this address, as it opens the app. */
+async function emailedLink(email: string): Promise<string> {
+  const { oobCodes } = (await (await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/oobCodes`)).json()) as { oobCodes: { email: string; requestType: string; oobLink: string }[] };
+  const sent = oobCodes.filter((c) => c.email === email && c.requestType === 'EMAIL_SIGNIN').pop();
+  if (!sent) throw new Error(`no sign-in link was sent to ${email}`);
+  const emulated = new URL(sent.oobLink);
+  const link = new URL(emulated.searchParams.get('continueUrl')!);
+  for (const key of ['apiKey', 'oobCode', 'mode', 'lang']) {
+    const value = emulated.searchParams.get(key);
+    if (value) link.searchParams.set(key, value);
+  }
+  return link.toString();
 }
 
 async function shot(page: Page, name: string) {
@@ -200,4 +216,80 @@ test('a special day: an owner sets one; opening the book on that day shows its n
   // Opened, the note steps aside for the pages.
   await reader.getByRole('button', { name: /Open the book|Continue reading/ }).click();
   await expect(reader.locator('.occasion')).toHaveCount(0);
+});
+
+test('a reader without a Google account signs in with a link sent to their email', async ({ browser }, info) => {
+  // An owner shared one book with them, as Manage does.
+  const granted = await fetch(`${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/access/${GRAN}`, {
+    method: 'PATCH',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { books: { arrayValue: { values: [{ stringValue: 'a-song-for-the-garden' }] } } } }),
+  });
+  expect(granted.ok).toBe(true);
+
+  // They ask for a link on their tablet.
+  const tabletContext = await browser.newContext(info.project.use);
+  const tablet = await tabletContext.newPage();
+  await tablet.goto('/');
+  await tablet.getByRole('button', { name: 'No Google account? Get a sign-in link by email' }).click();
+  await expect(tablet.getByLabel('Your email address')).toBeFocused();
+  await tablet.getByLabel('Your email address').fill('Gran.NoGoogle@example.test');
+  await tablet.getByRole('button', { name: 'Email me a link' }).click();
+  await expect(tablet.locator('.sent-line')).toHaveText(`Sent. Open the link in the email to ${GRAN}; it works once.`);
+  await shot(tablet, 'link-1-sent');
+  const first = await emailedLink(GRAN);
+
+  // Opened on another device, the link asks for the address again; only that address works.
+  const phoneContext = await browser.newContext(info.project.use);
+  const phone = await phoneContext.newPage();
+  await phone.goto(first);
+  const confirm = phone.getByLabel('Your email address');
+  await expect(confirm).toBeFocused();
+  await confirm.fill('someone.else@example.test');
+  await phone.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(phone.getByRole('alert')).toHaveText("That isn't the address the link was sent to.");
+  await shot(phone, 'link-2-confirm');
+  // There is a way back to the welcome, and the link stays usable.
+  await phone.getByRole('button', { name: 'Use Google, or ask for a new link' }).click();
+  await expect(phone.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  await expect(phone.getByLabel('Your email address')).toBeFocused();
+  expect(new URL(phone.url()).search).toBe('');
+  await phone.goto(first);
+  await confirm.fill(GRAN);
+  await phone.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(phone.getByRole('button', { name: 'Open A Song for the Garden' })).toBeVisible({ timeout: 10_000 });
+  await expect(phone.getByRole('button', { name: 'Open The Lighthouse Cat' })).toHaveCount(0);
+  expect(new URL(phone.url()).search).toBe('');
+  // The page Worker serves them as it serves a Google sign-in: their book, and nothing else.
+  const token = await phone.evaluate(() => window.__testIdToken!());
+  const page0 = (id: string) => fetch(`http://127.0.0.1:8787/books/${id}/pages/0`, { headers: { Authorization: `Bearer ${token}` } });
+  expect((await page0('a-song-for-the-garden')).status).toBe(200);
+  expect((await page0('the-lighthouse-cat')).status).toBe(404);
+  await phoneContext.close();
+
+  // A used link does not work again.
+  const laterContext = await browser.newContext(info.project.use);
+  const later = await laterContext.newPage();
+  await later.goto(first);
+  await later.getByLabel('Your email address').fill(GRAN);
+  await later.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(later.getByRole('alert')).toHaveText('That link has expired or was already used. You can ask for a new one.');
+  await expect(later.getByLabel('Your email address')).toBeVisible();
+  expect(new URL(later.url()).search).toBe('');
+  await laterContext.close();
+
+  // On the device that asked, the used link is refused, and the address kept for it goes too.
+  await tablet.goto(first);
+  await expect(tablet.getByRole('alert')).toHaveText('That link has expired or was already used. You can ask for a new one.');
+  expect(await tablet.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('link-email')))).toEqual([]);
+
+  // There, a new link signs in with no more typing.
+  await tablet.getByLabel('Your email address').fill(GRAN);
+  await tablet.getByRole('button', { name: 'Email me a link' }).click();
+  await expect(tablet.locator('.sent-line')).toContainText('Sent.');
+  await tablet.goto(await emailedLink(GRAN));
+  await expect(tablet.getByRole('button', { name: 'Open A Song for the Garden' })).toBeVisible({ timeout: 10_000 });
+  expect(await tablet.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('link-email')))).toEqual([]);
+  await shot(tablet, 'link-3-shelf');
+  await tabletContext.close();
 });

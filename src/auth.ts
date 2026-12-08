@@ -1,5 +1,14 @@
-import { GoogleAuthProvider, signInWithCredential, signInWithPopup, signOut as fbSignOut, type User } from 'firebase/auth';
-import { GOOGLE_CLIENT_ID, USE_EMULATORS } from './config';
+import {
+  GoogleAuthProvider,
+  isSignInWithEmailLink,
+  sendSignInLinkToEmail,
+  signInWithCredential,
+  signInWithEmailLink,
+  signInWithPopup,
+  signOut as fbSignOut,
+  type User,
+} from 'firebase/auth';
+import { GOOGLE_CLIENT_ID, STORAGE_PREFIX, USE_EMULATORS } from './config';
 import { auth } from './firebase';
 import { loadGsi } from './gsi';
 
@@ -44,7 +53,67 @@ export async function signInWithGoogle(): Promise<void> {
   await signInWithPopup(auth, provider);
 }
 
+/**
+ * The address a sign-in link was asked for on this device, so opening the link needs no typing.
+ * It is kept until the link is used or forgotten, at most a day, and never outlives a sign-out.
+ */
+const LINK_EMAIL = `${STORAGE_PREFIX}link-email`;
+const LINK_EMAIL_DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * An emailed sign-in link, for a reader without a Google account. Firebase sends it to the
+ * address; opening it signs that address in, verified, so the rules treat it like a Google sign-in.
+ */
+export async function sendSignInLink(email: string): Promise<void> {
+  const address = email.trim().toLowerCase();
+  await sendSignInLinkToEmail(auth, address, { url: `${window.location.origin}/`, handleCodeInApp: true });
+  // The email has gone; without storage the link still works, by typing the address again.
+  try {
+    localStorage.setItem(LINK_EMAIL, JSON.stringify({ address, at: Date.now() }));
+  } catch {
+    /* storage refused (private browsing, full) */
+  }
+}
+
+/** Whether this page was opened from a sign-in link. */
+export function openedFromLink(): boolean {
+  return isSignInWithEmailLink(auth, window.location.href);
+}
+
+/** The address the link was asked for, when it was asked for on this device in the last day. */
+export function linkEmail(): string | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(LINK_EMAIL) ?? 'null') as { address?: unknown; at?: unknown } | null;
+    if (kept && typeof kept.address === 'string' && typeof kept.at === 'number' && Date.now() - kept.at < LINK_EMAIL_DAY_MS) return kept.address;
+    localStorage.removeItem(LINK_EMAIL);
+  } catch {
+    /* unreadable or refused: nothing kept */
+  }
+  return null;
+}
+
+function forgetLinkEmail(): void {
+  try {
+    localStorage.removeItem(LINK_EMAIL);
+  } catch {
+    /* storage refused */
+  }
+}
+
+/** Forgets a link: its one-time code leaves the address bar, and the address kept for it goes. */
+export function forgetLink(): void {
+  forgetLinkEmail();
+  window.history.replaceState(null, '', window.location.pathname);
+}
+
+/** Signs in with the link this page was opened from. The address must be the one it was sent to. */
+export async function finishSignInLink(email: string): Promise<void> {
+  await signInWithEmailLink(auth, email.trim().toLowerCase(), window.location.href);
+  forgetLink();
+}
+
 export async function signOut(): Promise<void> {
+  forgetLinkEmail();
   window.google?.accounts?.id?.disableAutoSelect();
   await fbSignOut(auth);
 }

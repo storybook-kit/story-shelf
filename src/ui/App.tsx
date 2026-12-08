@@ -1,6 +1,6 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { useEffect, useState } from 'react';
-import { signInSilently } from '../auth';
+import { openedFromLink, signInSilently } from '../auth';
 import { DEMO_PATH, isDemoPath } from '../demo';
 import { auth } from '../firebase';
 import { Library } from './Library';
@@ -20,7 +20,8 @@ export function App() {
     return () => window.removeEventListener('popstate', on);
   }, []);
   useEffect(() => {
-    if (!demo) void signInSilently();
+    // Google's One Tap stays out of the way while a sign-in link is being used.
+    if (!demo && !openedFromLink()) void signInSilently();
   }, [demo]);
 
   if (demo)

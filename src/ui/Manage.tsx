@@ -314,7 +314,7 @@ export function Manage({ me, books, onClose, onChanged }: Props) {
     setInviteName('');
     setInviteBooks([]);
     const link = location.origin;
-    await navigator.clipboard?.writeText(`I've put some family storybooks on ${APP_NAME} for you. Open ${link} and sign in with ${email}.`).catch(() => {});
+    await navigator.clipboard?.writeText(`I've put some family storybooks on ${APP_NAME} for you. Open ${link} and sign in as ${email}: with Google, or, without a Google account, with a sign-in link sent to that address.`).catch(() => {});
     showToast(`Shared with ${email}. An invitation message is on the clipboard.`);
   };
 
@@ -456,7 +456,7 @@ export function Manage({ me, books, onClose, onChanged }: Props) {
         )}
 
         <h3>Who can read</h3>
-        <p className="hint">Each person sees only the books turned on for them, after signing in with that email address.</p>
+        <p className="hint">Each person sees only the books turned on for them, after signing in as that email address: with Google, or with a sign-in link emailed to it.</p>
         {grants?.map((g) => (
           <PersonRow
             key={g.email}

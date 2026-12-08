@@ -14,13 +14,22 @@ repository. The demo's sample books in `demo/` are invented and public by design
 | Who | Signs in with | Sees |
 |---|---|---|
 | Owners | Google | every book; manages books, readers and owners |
-| Invited readers | Google, with the address they were invited at | only the books turned on for them |
+| Invited readers | Google, or a sign-in link emailed to the address they were invited at | only the books turned on for them |
 | Anyone else | | the sign-in page and the sample library (invented books only); a signed-in stranger sees an empty shelf |
 
 - **Firestore security rules** (`firestore.rules`) decide everything. `meta/access` lists the
   owners, `access/{email}` lists the books one reader may open, `books/{id}` holds a book's title,
   cloth colour, order and current edition. A reader can read their own grant and the books in it,
   nothing else, and cannot list the shelf. Only verified emails count.
+- **Sign-in links** are for readers without a Google account. They ask for one on the sign-in
+  page, Firebase emails it to that address, and opening it signs that address in, verified. A link
+  works once and only for the address it was sent to; opened on another device, it asks for the
+  address again. Firebase's free plan sends at most 5 of these emails a day for the whole project,
+  and anyone who opens the sign-in page can ask for one to any address: someone asking for links to
+  made-up addresses can use up the day's 5, and the next reader then waits a day (Google sign-in is
+  unaffected). The email provider also accepts password accounts, which the app never offers; their
+  email is unverified, so the rules give them nothing. The address a link was asked for stays on
+  that device until the link is used, refused, a day passes or the reader signs out.
 - **Pages live in the owner's Drive**, in a folder this app made with the `drive.file` scope.
   Nothing is shared from Drive, publicly or with anyone.
 - **The page Worker** (`worker/`, Cloudflare) serves one page image to one reader. It reads
@@ -175,6 +184,10 @@ One time, by the owner:
      then `bunx firebase deploy --only auth --project <id>`. This creates the consent screen and
      the OAuth web client (its id is `googleClientId`). It stays out of this repo's `firebase.json`
      because it names a person;
+   - sign-in links: `bun scripts/admin.ts email-link <id>` turns on Firebase Auth's email provider
+     without a password, with your gcloud sign-in, reads the setting back and lists the authorized
+     domains (a link returns to the app's own address, which must be one of them; a custom domain
+     must be added). `email-link <id> off` turns it off again;
    - the Hosting origin on that client (One Tap and the Drive connect need it), with
      [gconsole](https://github.com/piekstra/gconsole-cli):
      `gconsole --profile <p> clients origins add --project <id> <client id> https://<id>.web.app --force`;

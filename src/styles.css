@@ -856,6 +856,68 @@ button {
   margin-top: 12px;
 }
 
+/* A sign-in link by email, for a reader without a Google account. */
+.email-way {
+  margin-top: 18px;
+}
+
+.email-way .link-button {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+.email-link {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.welcome-card .email-link p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.email-link .field-label {
+  justify-self: start;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--ink);
+  margin-bottom: -6px;
+}
+
+.email-link .link-button {
+  justify-self: center;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.email-link .field {
+  width: 100%;
+  font-size: 17px;
+  padding: 11px 14px;
+}
+
+.email-link .primary-button {
+  justify-self: center;
+}
+
+.welcome-card .error-line {
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.welcome-card .sent-line {
+  font-size: 16px;
+  color: var(--ink);
+  margin-top: 14px;
+}
+
+/* Always there, so a screen reader hears what is written into them; no room taken while empty. */
+.welcome-card .sent-line:empty,
+.welcome-card .error-line:empty {
+  margin: 0;
+}
+
 /* Owners' sheet */
 .sheet-backdrop {
   position: fixed;
