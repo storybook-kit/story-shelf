@@ -183,3 +183,21 @@ test('curiosities: hidden delights in the sample library, none in the way of rea
   await expect(reader).toHaveCount(0, { timeout: 8000 });
   await expect(page.getByRole('button', { name: /Curiosities found: 7 of 8/ })).toBeVisible();
 });
+
+test('a sample book with night-time pages: fireflies over pages from the samples Worker', async ({ page }, info) => {
+  // Its pages come from another origin, so telling night from day needs them loaded for CORS.
+  await page.goto('/sample');
+  await page.getByRole('button', { name: 'Open Tansy and the Sleepless Dragon' }).click();
+  const reader = page.getByRole('dialog', { name: 'Tansy and the Sleepless Dragon' });
+  await expect(reader.locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
+  await reader.getByRole('button', { name: 'Open the book' }).click();
+  const spread = info.project.name === 'desktop';
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 1–2 of 28' : 'Page 1 of 28');
+  await expect(reader.locator('.fireflies')).toHaveCount(0);
+  for (let i = 0; i < (spread ? 1 : 2); i++) await reader.getByRole('button', { name: 'Next page' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 3–4 of 28' : 'Page 3 of 28');
+  await expect(reader.locator('.fireflies').first()).toBeVisible({ timeout: 8000 });
+  await expect(page.locator('.egg-note')).toContainText('Fireflies');
+  await page.waitForTimeout(1800);
+  await shot(page, 'night-sample');
+});
