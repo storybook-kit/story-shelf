@@ -23,6 +23,13 @@
       "order": 2,
       "editions": [
         {
+          "id": "codex-cut-paper",
+          "label": "Cut-paper edition",
+          "pages": 26,
+          "bytes": 5676910,
+          "version": "2c5bf1621aa4"
+        },
+        {
           "id": "cartoon",
           "label": "Cartoon edition",
           "pages": 26,
