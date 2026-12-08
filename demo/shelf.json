@@ -13,6 +13,13 @@
           "pages": 30,
           "bytes": 8701278,
           "version": "5583ff48d151"
+        },
+        {
+          "id": "codex-watercolour",
+          "label": "Watercolour edition",
+          "pages": 30,
+          "bytes": 7781190,
+          "version": "a0de1ef05fb4"
         }
       ]
     },
