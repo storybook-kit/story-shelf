@@ -59,3 +59,9 @@ export function pageLabel(turned: number, pages: number, mode: Mode): string {
 }
 
 export const clampTurned = (n: number, count: number) => Math.max(0, Math.min(count, Math.round(n)));
+
+/**
+ * The last place a reader can turn to: the back cover. A spread shows it once every leaf is
+ * turned; one page at a time it is the last leaf itself, still unturned.
+ */
+export const lastTurn = (pages: number, mode: Mode) => (mode === 'spread' ? leafCount(pages, mode) : Math.max(0, pages - 1));

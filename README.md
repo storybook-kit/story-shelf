@@ -54,6 +54,9 @@ cover.
 - The app remembers each reader's place per book and edition, and the book last read stands
   face-out on the shelf.
 - With reduced motion set on the device, books open and pages change without animation.
+- The shelf and the reader hide eight small curiosities for anyone who explores; none gets in the
+  way of reading. [EASTER-EGGS.md](EASTER-EGGS.md) says where each one hides (spoilers). An owner
+  can give a book special days in Manage, which show a note on the book's cover on those days.
 
 ## The demo
 
@@ -197,6 +200,7 @@ One time, by the owner:
 |---|---|
 | `src/ui/` | the screens: sign-in, shelf, the flying book, the reader, Manage |
 | `src/flip.ts` | the flip-book's arithmetic (leaves, faces, stacking, labels) |
+| `src/eggs.ts` | the curiosities: the found set, special days, the reading record (EASTER-EGGS.md) |
 | `src/library.ts` | Firestore reads and owner writes |
 | `src/pages.ts` | page images from the Worker |
 | `src/publish.ts` | PDF to page images to Drive |

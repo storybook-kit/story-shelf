@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { APP_NAME } from '../config';
 import { connectDrive, driveStatus, type DriveStatus } from '../drive';
+import { cleanDays, MAX_DAYS, monthDay, NOTE_MAX, type SpecialDay } from '../eggs';
 import { bookIdFrom, deleteBook, EMAIL, listGrants, loadOwners, removeGrant, saveBook, saveGrant, saveOwners, type Book, type Grant } from '../library';
 import { pickPdfFromDrive, preloadPicker } from '../picker';
 import { publishPdf, readPdfInfo, type Progress } from '../publish';
@@ -20,6 +21,52 @@ const STAGES: Record<Progress['stage'], string> = {
   saving: 'Saving the new edition',
   done: 'Done',
 };
+
+const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2000, m, 1).toLocaleString(undefined, { month: 'long' }));
+const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** A book's special days: on each, opening the book shows its note (src/eggs.ts). */
+function SpecialDays({ days, onChange }: { days: SpecialDay[]; onChange: (days: SpecialDay[]) => void }) {
+  const set = (i: number, day: SpecialDay) => onChange(days.map((d, j) => (j === i ? day : d)));
+  return (
+    <fieldset className="special-days">
+      <legend>Special days</legend>
+      <p className="muted">On these days each year, opening the book shows your note by its title while it is on its cover, with a little confetti (none for readers who ask for less motion). Only the people this book is shared with see it.</p>
+      {days.map((d, i) => {
+        const month = Number(d.on.slice(0, 2));
+        const day = Number(d.on.slice(3));
+        return (
+          <div className="line" key={i}>
+            <select className="field" aria-label={`Day ${i + 1}: month`} value={month} onChange={(e) => set(i, { ...d, on: `${two(Number(e.target.value))}-${two(Math.min(day, DAYS_IN[Number(e.target.value) - 1]!))}` })}>
+              {MONTHS.map((name, m) => (
+                <option key={m} value={m + 1}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <select className="field" aria-label={`Day ${i + 1}: day of the month`} value={day} onChange={(e) => set(i, { ...d, on: `${two(month)}-${two(Number(e.target.value))}` })}>
+              {Array.from({ length: DAYS_IN[month - 1]! }, (_, k) => (
+                <option key={k} value={k + 1}>
+                  {k + 1}
+                </option>
+              ))}
+            </select>
+            <input className="field grow" aria-label={`Day ${i + 1}: note`} placeholder="A note for the day" maxLength={NOTE_MAX} value={d.note} onChange={(e) => set(i, { ...d, note: e.target.value })} />
+            <button className="link-button" aria-label={`Remove day ${i + 1}`} onClick={() => onChange(days.filter((_, j) => j !== i))}>
+              Remove
+            </button>
+          </div>
+        );
+      })}
+      {days.length < MAX_DAYS && (
+        <button className="link-button" onClick={() => onChange([...days, { on: monthDay(new Date()), note: '' }])}>
+          Add a day
+        </button>
+      )}
+    </fieldset>
+  );
+}
 
 function useToast(): [string | null, (s: string) => void] {
   const [text, setText] = useState<string | null>(null);
@@ -52,6 +99,7 @@ function BookRow({ book, books, onChanged, onRemove, toast, drive, me }: { book:
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(book.title);
   const [cloth, setCloth] = useState(book.cloth);
+  const [days, setDays] = useState<SpecialDay[]>(book.days ?? []);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [picking, setPicking] = useState(false);
   // Each Drive pick gets a number; Cancel moves it on, so a pick that answers late is ignored.
@@ -110,12 +158,14 @@ function BookRow({ book, books, onChanged, onRemove, toast, drive, me }: { book:
               </button>
             ))}
           </div>
+          <SpecialDays days={days} onChange={setDays} />
           <div className="line">
             <button
               className="quiet-button"
               disabled={!title.trim()}
               onClick={async () => {
-                await saveBook({ ...book, title: title.trim(), cloth });
+                // A day left without a note is left out.
+                await saveBook({ ...book, title: title.trim(), cloth, days: cleanDays(days) });
                 setEditing(false);
                 onChanged();
               }}

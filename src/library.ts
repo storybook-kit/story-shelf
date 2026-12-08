@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, type Timestamp } from 'firebase/firestore';
+import { cleanDays, type SpecialDay } from './eggs';
 import { db } from './firebase';
 
 /**
@@ -32,6 +33,8 @@ export interface Book {
   edition: Edition | null;
   /** The book's art editions, when it has more than one; `edition` is the one showing. */
   editions?: ArtEdition[];
+  /** Days the book marks every year with a note on its cover (src/eggs.ts), set by an owner. */
+  days?: SpecialDay[];
 }
 
 export interface Grant {
@@ -45,13 +48,17 @@ export interface Shelf {
   books: Book[];
 }
 
-const toBook = (id: string, d: Record<string, unknown>): Book => ({
-  id,
-  title: String(d.title ?? id),
-  cloth: typeof d.cloth === 'string' ? d.cloth : '#6b4f3a',
-  order: typeof d.order === 'number' ? d.order : 0,
-  edition: (d.edition as Edition | null | undefined) ?? null,
-});
+const toBook = (id: string, d: Record<string, unknown>): Book => {
+  const days = cleanDays(d.days);
+  return {
+    id,
+    title: String(d.title ?? id),
+    cloth: typeof d.cloth === 'string' ? d.cloth : '#6b4f3a',
+    order: typeof d.order === 'number' ? d.order : 0,
+    edition: (d.edition as Edition | null | undefined) ?? null,
+    ...(days.length ? { days } : {}),
+  };
+};
 
 const byOrder = (a: Book, b: Book) => a.order - b.order || a.title.localeCompare(b.title);
 
@@ -82,7 +89,8 @@ export async function loadShelf(email: string): Promise<Shelf> {
 // Owners only below; the rules refuse anyone else.
 
 export async function saveBook(book: Book): Promise<void> {
-  await setDoc(doc(db, 'books', book.id), { title: book.title, cloth: book.cloth, order: book.order, edition: book.edition });
+  const days = cleanDays(book.days);
+  await setDoc(doc(db, 'books', book.id), { title: book.title, cloth: book.cloth, order: book.order, edition: book.edition, ...(days.length ? { days } : {}) });
 }
 
 export async function deleteBook(id: string, grants: Grant[]): Promise<void> {

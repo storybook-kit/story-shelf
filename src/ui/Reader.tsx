@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_PREFIX } from '../config';
-import { clampTurned, faces, isNear, leafCount, pageLabel, stackOrder, bookShift } from '../flip';
+import { addDwell, countOpening, favouritePage, findEgg, isNightScene, occasionFor, readRecord, tapCounter, type ReadingRecord } from '../eggs';
+import { clampTurned, faces, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder, bookShift } from '../flip';
 import type { Book } from '../library';
 import { bookPageUrl, PageError } from '../pages';
-import type { Geometry } from './geometry';
+import { prefersReducedMotion, type Geometry } from './geometry';
 
 interface Props {
   book: Book;
@@ -12,11 +13,18 @@ interface Props {
   cover: string | null;
   /** The reader asked to go back; the book closes, then `onClosed`. */
   onClosed: () => void;
+  /** Who is reading (their account id, or the sample library's), for the bookplate's record. */
+  reader: string;
 }
 
 const TURN_MS = 900;
 const STAGGER_MS = 45;
 const MAX_STAGGER_MS = 700;
+/** A press held this long without moving brings up the magnifier. */
+const HOLD_MS = 450;
+/** Resting this long on a night-time page brings out the fireflies. */
+const REST_MS = 2500;
+const WORM_MS = 4500;
 
 /** Leaves within this many of a place are drawn. */
 const DRAWN = 3;
@@ -44,9 +52,54 @@ const PROBLEMS: Record<string, string> = {
   'not-found': 'This page is not available to you.',
 };
 
-function PageImage({ book, n, near }: { book: Book; n: number | null; near: boolean }) {
+/** Whether a page is a night-time scene, from a tiny copy of its pixels; known answers are kept. */
+const nights = new Map<string, boolean>();
+function nightOf(img: HTMLImageElement): boolean {
+  const known = nights.get(img.src);
+  if (known !== undefined) return known;
+  let night = false;
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 16;
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    if (g) {
+      g.drawImage(img, 0, 0, 16, 16);
+      night = isNightScene(g.getImageData(0, 0, 16, 16).data);
+    }
+  } catch {
+    // A page from another origin that does not allow it cannot be read: no fireflies there.
+  }
+  nights.set(img.src, night);
+  return night;
+}
+
+const FLIES: readonly [number, number, number][] = [
+  [16, 28, 9],
+  [70, 20, 11],
+  [38, 60, 10],
+  [82, 56, 12],
+  [24, 80, 11],
+  [58, 38, 13],
+  [50, 86, 10],
+];
+
+/** A few fireflies drifting over a night-time page, in their own places on each page. Still, for a
+ * reader who asks for less motion. */
+function Fireflies({ page }: { page: number }) {
+  useEffect(() => findEgg('fireflies'), []);
+  return (
+    <div className="fireflies" aria-hidden="true">
+      {FLIES.map(([x, y, s], i) => (
+        <span key={i} style={{ '--x': `${((x + page * 29) % 84) + 8}%`, '--y': `${((y + page * 17) % 80) + 10}%`, '--s': `${s}s`, '--d': `${-i * 1.7}s` } as React.CSSProperties} />
+      ))}
+    </div>
+  );
+}
+
+function PageImage({ book, n, near, lit }: { book: Book; n: number | null; near: boolean; lit: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [night, setNight] = useState(false);
   const version = book.edition?.version;
 
   useEffect(() => {
@@ -65,10 +118,135 @@ function PageImage({ book, n, near }: { book: Book; n: number | null; near: bool
   if (n === null) return null;
   if (problem) return <div className="page-problem">{PROBLEMS[problem] ?? 'This page could not be fetched. Turn back and forward to try again.'}</div>;
   if (!src) return <div className="page-loading" />;
-  return <img src={src} alt={n === 0 ? `Cover of ${book.title}` : `Page ${n}`} draggable={false} decoding="async" onContextMenu={(e) => e.preventDefault()} />;
+  return (
+    <>
+      <img
+        src={src}
+        // A sample page comes from another origin; asked for this way, its pixels can be read.
+        crossOrigin={src.startsWith('blob:') ? undefined : 'anonymous'}
+        alt={n === 0 ? `Cover of ${book.title}` : `Page ${n}`}
+        draggable={false}
+        decoding="async"
+        onContextMenu={(e) => e.preventDefault()}
+        onLoad={(e) => setNight(nightOf(e.currentTarget))}
+      />
+      {night && lit && <Fireflies page={n} />}
+    </>
+  );
 }
 
-export function Reader({ book: given, geometry, cover: givenCover, onClosed }: Props) {
+/** The magnifier: a closer look at the picture under a held finger or mouse. */
+interface Lens {
+  src: string;
+  x: number;
+  y: number;
+  img: DOMRect;
+  /** A finger hides what is under it, so the lens shows above it. */
+  above: boolean;
+}
+
+const LENS_R = 84;
+const LENS_ZOOM = 2.5;
+
+function Loupe({ lens }: { lens: Lens }) {
+  const rx = lens.x - lens.img.left;
+  const ry = lens.y - lens.img.top;
+  let cy = lens.above ? lens.y - LENS_R - 40 : lens.y;
+  if (cy - LENS_R < 4) cy = lens.y + LENS_R + 40;
+  return (
+    <div
+      className="loupe"
+      aria-hidden="true"
+      style={{
+        left: lens.x - LENS_R,
+        top: cy - LENS_R,
+        width: 2 * LENS_R,
+        height: 2 * LENS_R,
+        backgroundImage: `url(${JSON.stringify(lens.src)})`,
+        backgroundSize: `${lens.img.width * LENS_ZOOM}px ${lens.img.height * LENS_ZOOM}px`,
+        backgroundPosition: `${LENS_R - rx * LENS_ZOOM}px ${LENS_R - ry * LENS_ZOOM}px`,
+      }}
+    />
+  );
+}
+
+/** The page image under a point, if there is one. */
+function pageAt(x: number, y: number): HTMLImageElement | null {
+  const el = document.elementFromPoint(x, y);
+  return el instanceof HTMLImageElement && el.closest('.face') ? el : null;
+}
+
+/** A bookworm peeking out past the back cover. */
+function Bookworm() {
+  return (
+    <div className="bookworm" role="note">
+      <svg width="76" height="64" viewBox="0 0 76 64" aria-hidden="true">
+        <path d="M6 60 C10 44 22 44 26 52 C30 60 40 60 44 50 C48 40 52 30 60 28" stroke="#8fae6b" strokeWidth="13" fill="none" strokeLinecap="round" />
+        <circle cx="61" cy="25" r="12" fill="#a3c27c" />
+        <circle cx="56" cy="23" r="4.6" fill="#fbf6ec" stroke="#3b2a1e" strokeWidth="1.6" />
+        <circle cx="67" cy="23" r="4.6" fill="#fbf6ec" stroke="#3b2a1e" strokeWidth="1.6" />
+        <path d="M60.6 23 h1.8" stroke="#3b2a1e" strokeWidth="1.6" />
+        <circle cx="57" cy="23.5" r="1.6" fill="#3b2a1e" />
+        <circle cx="66" cy="23.5" r="1.6" fill="#3b2a1e" />
+        <path d="M57 30 Q61.5 33.5 66 30" stroke="#3b2a1e" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+      </svg>
+      <span className="bubble">The end! I read it too.</span>
+    </div>
+  );
+}
+
+const CONFETTI_COLOURS = ['#e9a6ae', '#d8b46a', '#9cc0d8', '#a3c27c'];
+
+/** Paper confetti falling once over the reading room, for a special day. */
+function Confetti({ onDone }: { onDone: () => void }) {
+  useEffect(() => {
+    const t = setTimeout(onDone, 7000);
+    return () => clearTimeout(t);
+  }, [onDone]);
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: 28 }, (_, i) => (
+        <span
+          key={i}
+          style={
+            {
+              '--x': `${(i * 37) % 100}%`,
+              '--d': `${(i % 7) * 0.4}s`,
+              '--s': `${4.5 + (i % 5) * 0.5}s`,
+              '--r': `${(i * 53) % 360}deg`,
+              '--c': CONFETTI_COLOURS[i % CONFETTI_COLOURS.length],
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+function Bookplate({ book, record, onClose }: { book: Book; record: ReadingRecord | null; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => close.current?.focus(), []);
+  const favourite = record ? favouritePage(record) : null;
+  const since = record ? new Date(`${record.since}T00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  return (
+    <div className="bookplate" role="region" aria-label="Bookplate">
+      <div className="ex-libris">Ex libris</div>
+      <div className="plate-title">{book.title}</div>
+      {record && (
+        <p>
+          Opened {record.opens === 1 ? 'once' : `${record.opens} times`} on this device since {since}.
+        </p>
+      )}
+      {favourite !== null && <p>The page you linger on most: page {favourite}.</p>}
+      <p className="plate-small">Kept on this device only.</p>
+      <button ref={close} className="dark-button" onClick={onClose}>
+        Close
+      </button>
+    </div>
+  );
+}
+
+export function Reader({ book: given, geometry, cover: givenCover, onClosed, reader }: Props) {
   // A book in several art editions switches between them at the same place.
   const [art, setArt] = useState(given.edition?.version);
   const book = useMemo(() => {
@@ -79,14 +257,15 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   const pages = book.edition?.files.length ?? 0;
   const { mode, page: P } = geometry;
   const count = leafCount(pages, mode);
+  const last = lastTurn(pages, mode);
   // The book lands closed, on its cover; opening it goes to the saved place.
   const [turned, setTurned] = useState(0);
   // Where opening the cover goes: the saved place, read as the book is opened.
   const resumeAt = useCallback(() => {
     const saved = savedPage(book);
-    const t = saved === null ? 1 : clampTurned(turnedForPage(saved, mode), count);
-    return t >= 1 && t < count ? t : 1;
-  }, [book, mode, count]);
+    const t = saved === null ? 1 : clampTurned(turnedForPage(saved, mode), last);
+    return t >= 1 && t < last ? t : 1;
+  }, [book, mode, last]);
   const [moving, setMoving] = useState<{ from: number; to: number } | null>(null);
   const [closing, setClosing] = useState(false);
   const previousMode = useRef(mode);
@@ -94,22 +273,48 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   const turnedRef = useRef(turned);
   turnedRef.current = turned;
 
+  // Curiosities (src/eggs.ts).
+  const [worm, setWorm] = useState(false);
+  const [resting, setResting] = useState(false);
+  const [lens, setLens] = useState<Lens | null>(null);
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const lensOn = useRef(false);
+  const [plate, setPlate] = useState<ReadingRecord | null | false>(false);
+  const plateOpen = useRef(false);
+  plateOpen.current = plate !== false;
+  const stage = useRef<HTMLDivElement>(null);
+  // Closed, the bookplate gives focus back to the book rather than dropping it on the page.
+  const closePlate = useCallback(() => {
+    setPlate(false);
+    stage.current?.focus({ preventScroll: true });
+  }, []);
+  const knock = useRef(tapCounter(3));
+  const occasion = useMemo(() => occasionFor(given, new Date()), [given]);
+  const [confetti, setConfetti] = useState(() => !!occasion && !prefersReducedMotion());
+  const confettiDone = useCallback(() => setConfetti(false), []);
+
   const go = useCallback(
     (to: number) => {
       const from = turnedRef.current;
+      // Turning on past the back cover finds who else was reading.
+      if (last > 0 && to > last && from >= last) {
+        setWorm(true);
+        findEgg('bookworm');
+        return;
+      }
       // Opening the cover goes to the saved place.
-      const target = from === 0 && to === 1 ? resumeAt() : clampTurned(to, count);
+      const target = from === 0 && to === 1 ? resumeAt() : clampTurned(to, last);
       if (target === from) return;
       setMoving({ from, to: target });
       setTurned(target);
     },
-    [count, resumeAt],
+    [last, resumeAt],
   );
 
   // An art edition with fewer pages keeps the reader inside the book.
   useEffect(() => {
-    setTurned((t) => clampTurned(t, count));
-  }, [count]);
+    setTurned((t) => clampTurned(t, last));
+  }, [last]);
 
   // A rotated phone switches between one page and spreads, keeping the place.
   useEffect(() => {
@@ -117,7 +322,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
     const page = previousMode.current === 'spread' ? 2 * turnedRef.current : turnedRef.current;
     previousMode.current = mode;
     setMoving(null);
-    setTurned(clampTurned(turnedForPage(page, mode), leafCount(pages, mode)));
+    setTurned(clampTurned(turnedForPage(page, mode), lastTurn(pages, mode)));
   }, [mode, pages]);
 
   useEffect(() => {
@@ -129,10 +334,64 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
 
   // Remember the place (not the cover or the back cover).
   useEffect(() => {
-    if (closing || !book.edition || turned === 0 || turned >= count) return;
+    if (closing || !book.edition || turned === 0 || turned >= last) return;
     const page = mode === 'spread' ? 2 * turned : turned;
     localStorage.setItem(savedKey(book.id), JSON.stringify({ v: book.edition.version, page }));
-  }, [turned, closing, book, mode, count]);
+  }, [turned, closing, book, mode, last]);
+
+  // The bookplate's record: one opening, and the time spent on each story page, on this device.
+  const counted = useRef(false);
+  useEffect(() => {
+    if (counted.current) return;
+    counted.current = true;
+    countOpening(given, reader, new Date());
+  }, [given, reader]);
+
+  useEffect(() => {
+    const shown = showing(turned, pages, mode);
+    const story = [shown.left, shown.right].filter((p): p is number => p !== null && p > 0 && p < pages - 1);
+    let since = Date.now();
+    const flush = () => {
+      addDwell(book, reader, story, Date.now() - since);
+      since = Date.now();
+    };
+    const onVisible = () => (document.hidden ? flush() : (since = Date.now()));
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      if (!document.hidden) flush();
+    };
+  }, [turned, pages, mode, book, reader]);
+
+  // A while on the same place, nothing moving: the fireflies come out on a night-time page.
+  useEffect(() => {
+    setResting(false);
+    if (moving || closing) return;
+    const t = setTimeout(() => setResting(true), REST_MS);
+    return () => clearTimeout(t);
+  }, [turned, moving, closing]);
+
+  useEffect(() => {
+    if (!worm) return;
+    const t = setTimeout(() => setWorm(false), WORM_MS);
+    return () => clearTimeout(t);
+  }, [worm]);
+
+  useEffect(() => {
+    if (turned < last) setWorm(false);
+  }, [turned, last]);
+
+  useEffect(() => {
+    if (occasion) findEgg('special-day');
+  }, [occasion]);
+
+  // A press still being held when the book closes is forgotten.
+  useEffect(
+    () => () => {
+      if (hold.current) clearTimeout(hold.current.timer);
+    },
+    [],
+  );
 
   // The shelf underneath does not scroll while the book is open.
   useEffect(() => {
@@ -147,6 +406,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   const close = useCallback(() => {
     if (closing) return;
     setClosing(true);
+    setPlate(false);
     const leaves = turnedRef.current;
     go(0);
     setTimeout(onClosed, leaves === 0 ? 50 : TURN_MS + Math.min(MAX_STAGGER_MS, leaves * STAGGER_MS));
@@ -155,23 +415,64 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (closing) return;
+      if (e.key === 'Escape') return plateOpen.current ? closePlate() : close();
+      if (plateOpen.current) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') (e.preventDefault(), go(turnedRef.current + 1));
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') (e.preventDefault(), go(turnedRef.current - 1));
       else if (e.key === 'Home') go(1);
-      else if (e.key === 'End') go(count);
-      else if (e.key === 'Escape') close();
+      else if (e.key === 'End') go(last);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go, close, closing, count]);
+  }, [go, close, closePlate, closing, last]);
+
+  const endHold = () => {
+    if (hold.current) clearTimeout(hold.current.timer);
+    hold.current = null;
+  };
+  const endLens = () => {
+    endHold();
+    if (!lensOn.current) return false;
+    lensOn.current = false;
+    setLens(null);
+    return true;
+  };
 
   const onPointerCancel = () => {
+    endLens();
     pointer.current = null;
   };
   const onPointerDown = (e: React.PointerEvent) => {
     pointer.current = { x: e.clientX, y: e.clientY, t: Date.now() };
+    endHold();
+    const { clientX: x, clientY: y } = e;
+    const above = e.pointerType !== 'mouse';
+    hold.current = {
+      x,
+      y,
+      timer: window.setTimeout(() => {
+        const img = pageAt(x, y);
+        if (!img || closing) return;
+        lensOn.current = true;
+        // The press became a look, not a tap or a swipe.
+        pointer.current = null;
+        setLens({ src: img.currentSrc || img.src, x, y, img: img.getBoundingClientRect(), above });
+        findEgg('loupe');
+      }, HOLD_MS),
+    };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (lensOn.current) {
+      const { clientX: x, clientY: y } = e;
+      const img = pageAt(x, y);
+      setLens((l) => l && (img ? { ...l, x, y, src: img.currentSrc || img.src, img: img.getBoundingClientRect() } : { ...l, x, y }));
+      return;
+    }
+    const h = hold.current;
+    if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) endHold();
   };
   const onPointerUp = (e: React.PointerEvent) => {
+    if (endLens()) return;
     const start = pointer.current;
     pointer.current = null;
     if (!start || closing) return;
@@ -193,6 +494,8 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
   const drawn = (i: number) => near(i, turned) || (!!moving && near(i, moving.from));
   const shift = bookShift(turned, count, mode);
   const label = pageLabel(turned, pages, mode);
+  const shown = showing(turned, pages, mode);
+  const lit = (n: number | null) => resting && n !== null && (n === shown.left || n === shown.right);
   const canFullscreen = typeof document !== 'undefined' && !!document.documentElement.requestFullscreen;
 
   const delayFor = (i: number): number => {
@@ -211,7 +514,16 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
           Back to the shelf
         </button>
         <div className="book-title">
-          {book.title}
+          <span
+            className="title-text"
+            onClick={() => {
+              if (!knock.current() || closing) return;
+              setPlate(readRecord(book, reader));
+              findEgg('bookplate');
+            }}
+          >
+            {book.title}
+          </span>
           {given.editions && (
             <label className="art-choice">
               <span className="visually-hidden">Art edition</span>
@@ -224,6 +536,13 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
               </select>
             </label>
           )}
+          {occasion && turned === 0 && (
+            <span className="occasion" role="note">
+              <span aria-hidden="true">✶ </span>
+              <span className="visually-hidden">{occasion.kind === 'day' ? 'A special day: ' : 'A shelf anniversary: '}</span>
+              {occasion.note}
+            </span>
+          )}
         </div>
         {canFullscreen ? (
           <button className="dark-button fullscreen" onClick={() => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})}>
@@ -234,8 +553,8 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
         )}
       </div>
 
-      <div className="stage" onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
-        <div className={`book ${mode}`} data-at={turned === 0 ? 'cover' : turned >= count ? 'back' : 'open'} style={{ '--page': `${P}px`, '--cols': mode === 'spread' ? 2 : 1, '--shift': shift } as React.CSSProperties}>
+      <div className="stage" ref={stage} tabIndex={-1} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
+        <div className={`book ${mode}`} data-at={turned === 0 ? 'cover' : turned >= last ? 'back' : 'open'} style={{ '--page': `${P}px`, '--cols': mode === 'spread' ? 2 : 1, '--shift': shift } as React.CSSProperties}>
           {leaves.filter(({ i }) => drawn(i)).map(({ i, front, back }) => {
             const isMoving = !!moving && i >= Math.min(moving.from, moving.to) && i < Math.max(moving.from, moving.to);
             return (
@@ -246,17 +565,18 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
                 data-leaf={i}
               >
                 <div className={`face front${front === 0 ? ' cover' : ''}`}>
-                  {front === 0 && cover ? <img src={cover} alt={`Cover of ${book.title}`} draggable={false} decoding="async" /> : <PageImage key={book.edition?.version} book={book} n={front} near={isNear(front, turned, mode)} />}
+                  {front === 0 && cover ? <img src={cover} alt={`Cover of ${book.title}`} draggable={false} decoding="async" /> : <PageImage key={book.edition?.version} book={book} n={front} near={isNear(front, turned, mode)} lit={lit(front)} />}
                   <div className="shade" />
                 </div>
                 {mode === 'spread' && (
                   <div className={`face back${back === pages - 1 ? ' cover' : ''}`}>
-                    <PageImage key={book.edition?.version} book={book} n={back} near={isNear(back, turned, mode)} />
+                    <PageImage key={book.edition?.version} book={book} n={back} near={isNear(back, turned, mode)} lit={lit(back)} />
                   </div>
                 )}
               </div>
             );
           })}
+          {worm && turned >= last && <Bookworm />}
           <div className="book-shadow" />
         </div>
       </div>
@@ -273,11 +593,15 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed }: P
             {resumeAt() > 1 ? 'Continue reading' : 'Open the book'}
           </button>
         ) : (
-          <button className="dark-button" onClick={() => go(turned + 1)} disabled={turned >= count || closing} aria-label="Next page">
+          <button className="dark-button" onClick={() => go(turned + 1)} disabled={turned >= last || closing} aria-label="Next page">
             Next
           </button>
         )}
       </div>
+
+      {plate !== false && <Bookplate book={book} record={plate} onClose={closePlate} />}
+      {lens && <Loupe lens={lens} />}
+      {confetti && <Confetti onDone={confettiDone} />}
     </div>
   );
 }

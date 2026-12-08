@@ -1,11 +1,13 @@
 import type { User } from 'firebase/auth';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { signOut, verifiedEmail } from '../auth';
 import { APP_NAME, STORAGE_PREFIX } from '../config';
 import { loadDemoShelf } from '../demo';
+import { findEgg, keySequence, OLD_CODE, tapCounter } from '../eggs';
 import { loadShelf, type Book, type Shelf as ShelfData } from '../library';
 import { bookPageUrl, forgetPages } from '../pages';
 import { prefersReducedMotion, readerGeometry, useViewport } from './geometry';
+import { Curiosities } from './Curiosities';
 import { Lift, type Origin } from './Lift';
 import { DemoManage } from './DemoManage';
 import { Manage } from './Manage';
@@ -18,6 +20,7 @@ type Phase =
 
 const LAST_KEY = `${STORAGE_PREFIX}last`;
 const PREFETCH_COVERS = 8;
+const HOP_MS = 1600;
 
 function greeting(user: User): string {
   const h = new Date().getHours();
@@ -46,6 +49,32 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
   const [lastId, setLastId] = useState(() => localStorage.getItem(LAST_KEY));
   const { vw, vh } = useViewport();
   const geometry = readerGeometry(vw, vh);
+  // Curiosities (src/eggs.ts): evening on the shelf, and the books hopping.
+  const [evening, setEvening] = useState(false);
+  const knock = useRef(tapCounter(3));
+  const [hopping, setHopping] = useState(false);
+  const hop = useCallback(() => {
+    setHopping(true);
+    findEgg('hop');
+  }, []);
+
+  useEffect(() => {
+    if (!hopping) return;
+    const t = setTimeout(() => setHopping(false), HOP_MS);
+    return () => clearTimeout(t);
+  }, [hopping]);
+
+  // The old code on a keyboard, while the shelf is what is showing.
+  useEffect(() => {
+    if (phase.kind !== 'shelf' || managing) return;
+    const watch = keySequence(OLD_CODE);
+    const on = (e: KeyboardEvent) => {
+      if ((e.target as Element | null)?.closest?.('input, select, textarea, [contenteditable]')) return;
+      if (watch(e.key)) hop();
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [phase.kind, managing, hop]);
 
   const reload = useCallback(async () => {
     if (!email && !demo) return;
@@ -119,10 +148,18 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
   const away = phase.kind === 'shelf' ? null : phase.book.id;
 
   return (
-    <div className="room">
+    <div className={`room${evening ? ' evening' : ''}`}>
       <header className="topbar">
         <div className="brand">
-          <h1>{APP_NAME}</h1>
+          <h1
+            onClick={() => {
+              if (!knock.current()) return;
+              setEvening(!evening);
+              if (!evening) findEgg('evening');
+            }}
+          >
+            {APP_NAME}
+          </h1>
           <span className="greeting">{demo ? 'sample books' : user && greeting(user)}</span>
         </div>
         <div className="top-actions">
@@ -166,8 +203,9 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
             </button>
           </p>
         )}
-        {shelf ? <Shelf books={books} featured={featured} away={away} owner={shelf.owner} onOpen={open} /> : !problem && <div className="bookcase" style={{ minHeight: 280 }} aria-busy="true" />}
+        {shelf ? <Shelf books={books} featured={featured} away={away} owner={shelf.owner} onOpen={open} hopping={hopping} onDrum={hop} /> : !problem && <div className="bookcase" style={{ minHeight: 280 }} aria-busy="true" />}
       </main>
+      <Curiosities />
 
       {(phase.kind === 'lifting' || phase.kind === 'returning') && (
         <Lift
@@ -181,7 +219,7 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
           onDone={() => setPhase((p) => (p.kind === 'lifting' ? { ...p, kind: 'reading' } : { kind: 'shelf' }))}
         />
       )}
-      {phase.kind === 'reading' && <Reader book={phase.book} geometry={geometry} cover={phase.cover} onClosed={closed} />}
+      {phase.kind === 'reading' && <Reader book={phase.book} geometry={geometry} cover={phase.cover} onClosed={closed} reader={demo ? 'sample' : (user?.uid ?? 'signed-out')} />}
 
       {managing && demo && shelf && (
         <DemoManage

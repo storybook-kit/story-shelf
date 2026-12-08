@@ -67,7 +67,7 @@ test('the sample library: no sign-in, sample books only, nothing reaches the fam
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Add a book' }).click();
   await (await chooser).setFiles('test-results/books/visitor.pdf');
-  await expect(page.getByRole('status')).toContainText('My Own Test Book is on this shelf', { timeout: 30_000 });
+  await expect(page.locator('.toast[role="status"]')).toContainText('My Own Test Book is on this shelf', { timeout: 30_000 });
   await shot(page, '3-manage');
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Open My Own Test Book' }).click();
@@ -79,4 +79,107 @@ test('the sample library: no sign-in, sample books only, nothing reaches the fam
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
   expect(private_).toEqual([]);
+});
+
+test('curiosities: hidden delights in the sample library, none in the way of reading', async ({ page }, info) => {
+  const spread = info.project.name === 'desktop';
+  const note = page.locator('.egg-note.shown');
+  await page.goto('/sample');
+  await expect(page.getByRole('button', { name: 'Open The Moon Kettle' })).toBeVisible();
+  // Nothing found yet, so nothing says there is anything to find.
+  await expect(page.getByRole('button', { name: /Curiosities found/ })).toHaveCount(0);
+
+  // The plant flowers for someone who keeps tapping it.
+  const plant = page.getByRole('button', { name: 'The plant', exact: true });
+  for (let i = 0; i < 3; i++) await plant.click();
+  await expect(page.getByRole('button', { name: 'The plant, in flower' })).toBeVisible();
+  await expect(note).toContainText('The plant blooms (1 of 8)');
+
+  // Evening on the shelf: three knocks on the library's name.
+  const name = page.getByRole('heading', { name: 'Story Shelf' });
+  for (let i = 0; i < 3; i++) await name.click();
+  await expect(page.locator('.room.evening')).toHaveCount(1);
+  await expect(note).toContainText('Evening on the shelf');
+
+  // The books hop: the old code on a keyboard, or drumming on a shelf board.
+  if (spread) for (const key of ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a']) await page.keyboard.press(key);
+  else for (let i = 0; i < 4; i++) await page.locator('.board').first().click();
+  await expect(page.locator('.bookcase.hopping')).toHaveCount(1);
+  await expect(note).toContainText('The books hop');
+  await page.waitForTimeout(800);
+  await shot(page, 'eggs-1-evening');
+
+  // The list: what was found, and a hint for the rest.
+  const list = page.getByRole('button', { name: /Curiosities found: 3 of 8/ });
+  await list.click();
+  await expect(page.locator('#curiosity-list')).toContainText('Press and hold a picture.');
+  await expect(page.locator('#curiosity-list .found')).toHaveCount(3);
+  await shot(page, 'eggs-2-list');
+  await list.click();
+
+  // A book of the visitor's own, with a night-time spread.
+  mkdirSync('test-results/books', { recursive: true });
+  writeFileSync('test-results/books/night.pdf', await makeBook('A Night Walk', 2, [0.3, 0.4, 0.6], { night: 1 }));
+  await page.getByRole('button', { name: 'Manage' }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Add a book' }).click();
+  await (await chooser).setFiles('test-results/books/night.pdf');
+  await expect(page.locator('.toast[role="status"]')).toContainText('A Night Walk is on this shelf', { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Open A Night Walk' }).click();
+  const reader = page.getByRole('dialog', { name: 'A Night Walk' });
+  await expect(reader.locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
+
+  // A closer look: press and hold the cover. Letting go turns nothing.
+  const cover = reader.locator('.face.front.cover img').first();
+  await expect(cover).toBeVisible();
+  const box = (await cover.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.45);
+  await page.mouse.down();
+  await expect(page.locator('.loupe')).toBeVisible();
+  await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.4);
+  await shot(page, 'eggs-3-loupe');
+  await page.mouse.up();
+  await expect(page.locator('.loupe')).toHaveCount(0);
+  await expect(reader.locator('.page-label')).toHaveText('Cover');
+  await expect(note).toContainText('A closer look');
+
+  // The bookplate: three knocks on the title. Escape puts it away and leaves the book open.
+  const title = reader.locator('.title-text');
+  for (let i = 0; i < 3; i++) await title.click();
+  const plate = page.getByRole('region', { name: 'Bookplate' });
+  await expect(plate).toContainText('Opened once on this device');
+  await expect(plate.getByRole('button', { name: 'Close' })).toBeFocused();
+  await page.waitForTimeout(500);
+  await shot(page, 'eggs-4-bookplate');
+  await page.keyboard.press('Escape');
+  await expect(plate).toHaveCount(0);
+  await expect(reader).toBeVisible();
+  await expect(reader.locator('.stage')).toBeFocused();
+
+  // Fireflies come out on the night-time spread after a while.
+  await reader.getByRole('button', { name: 'Open the book' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 1–2 of 4' : 'Page 1 of 4');
+  await expect(reader.locator('.fireflies').first()).toBeVisible({ timeout: 8000 });
+  await expect(note).toContainText('Fireflies');
+  await page.waitForTimeout(1800);
+  await shot(page, 'eggs-5-fireflies');
+  // For a reader who asks for less motion they stay still.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await reader.locator('.fireflies span').first().evaluate((e) => getComputedStyle(e).animationName)).toBe('none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  // Past the end: the back cover is the last place, and someone else was reading too.
+  await page.keyboard.press('End');
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await expect(reader.getByRole('button', { name: 'Next page' })).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(reader.locator('.bookworm')).toContainText('The end! I read it too.');
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await page.waitForTimeout(800);
+  await shot(page, 'eggs-6-bookworm');
+
+  await reader.getByRole('button', { name: 'Back to the shelf' }).click();
+  await expect(reader).toHaveCount(0, { timeout: 8000 });
+  await expect(page.getByRole('button', { name: /Curiosities found: 7 of 8/ })).toBeVisible();
 });

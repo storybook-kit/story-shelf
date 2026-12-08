@@ -4,7 +4,8 @@ rules_version = '2';
 //
 // meta/access      { owners: [email] }            owners see every book and manage access
 // access/{email}   { name?, books: [bookId] }     the books one invited person may read
-// books/{bookId}   title, cloth, order, edition   a book; its pages live in the owner's Drive
+// books/{bookId}   title, cloth, order, edition,  a book; its pages live in the owner's Drive
+//                  days?                          days it marks every year, with a note (src/eggs.ts)
 //
 // The page Worker reads books/{bookId} with the reader's own ID token, so these rules also decide
 // which pages it will serve. Emails are lowercase; only verified emails count.
@@ -58,19 +59,43 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    // A special day: "MM-DD" and a note of 1 to 80 characters (src/eggs.ts cleanDays).
+    function validDay(d) {
+      return d is map
+        && d.keys().hasOnly(['on', 'note'])
+        && d.on is string
+        && d.on.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && d.note is string
+        && d.note.size() > 0
+        && d.note.size() <= 80;
+    }
+
+    // At most six; rules have no loops, so each place is checked in turn.
+    function validDays(ds) {
+      return ds is list
+        && ds.size() <= 6
+        && (ds.size() < 1 || validDay(ds[0]))
+        && (ds.size() < 2 || validDay(ds[1]))
+        && (ds.size() < 3 || validDay(ds[2]))
+        && (ds.size() < 4 || validDay(ds[3]))
+        && (ds.size() < 5 || validDay(ds[4]))
+        && (ds.size() < 6 || validDay(ds[5]));
+    }
+
     match /books/{bookId} {
       allow get: if isOwner() || grantedBook(bookId);
       // Listing is for owners; a reader fetches each granted book by id.
       allow list: if isOwner();
       allow create, update: if isOwner()
         && bookId.matches('^[a-z0-9-]{1,40}$')
-        && request.resource.data.keys().hasOnly(['title', 'cloth', 'order', 'edition'])
+        && request.resource.data.keys().hasOnly(['title', 'cloth', 'order', 'edition', 'days'])
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 120
         && request.resource.data.cloth is string
         && request.resource.data.cloth.matches('^#[0-9a-fA-F]{6}$')
-        && request.resource.data.order is number;
+        && request.resource.data.order is number
+        && (!('days' in request.resource.data) || validDays(request.resource.data.days));
       allow delete: if isOwner();
     }
 
