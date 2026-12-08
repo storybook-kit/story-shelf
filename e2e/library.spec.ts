@@ -77,7 +77,7 @@ test('the library: owner publishes and shares, readers see only their books', as
     }
     await expect(page.getByLabel('Title of the new book')).toHaveValue(title);
     await page.getByRole('button', { name: 'Put it on the shelf' }).click();
-    await expect(page.getByRole('status')).toContainText(`${title} is on the shelf`, { timeout: 60_000 });
+    await expect(page.locator('.toast[role="status"]')).toContainText(`${title} is on the shelf`, { timeout: 60_000 });
   }
   await expect(page.getByText('10 pages, published')).toBeVisible();
   await expect(page.getByText('8 pages, published')).toBeVisible();
@@ -87,7 +87,7 @@ test('the library: owner publishes and shares, readers see only their books', as
   await page.getByLabel('Name', { exact: true }).fill('Cousin Kim');
   await page.getByRole('group', { name: 'Books to share' }).getByRole('button', { name: 'A Song for the Garden' }).click();
   await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText(`Shared with ${COUSIN}`);
+  await expect(page.locator('.toast[role="status"]')).toContainText(`Shared with ${COUSIN}`);
   await expect(page.getByRole('group', { name: 'Books for Cousin Kim' }).getByRole('button', { name: 'A Song for the Garden' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('group', { name: 'Books for Cousin Kim' }).getByRole('button', { name: 'The Lighthouse Cat' })).toHaveAttribute('aria-pressed', 'false');
   await shot(page, '1-manage');
@@ -173,7 +173,31 @@ test('the library: owner publishes and shares, readers see only their books', as
   const chooser = page.waitForEvent('filechooser');
   await page.locator('.row-card', { hasText: 'A Song for the Garden' }).getByRole('button', { name: 'Replace with a new PDF' }).click();
   await (await chooser).setFiles('test-results/books/garden.pdf');
-  await expect(page.getByRole('status')).toContainText('new edition is on the shelf', { timeout: 60_000 });
+  await expect(page.locator('.toast[role="status"]')).toContainText('new edition is on the shelf', { timeout: 60_000 });
   const after = (await (await fetch('http://127.0.0.1:8787/__drive')).json()) as { trashed: number };
   expect(after.trashed - before.trashed).toBe(8);
+});
+
+test('a special day: an owner sets one; opening the book on that day shows its note', async ({ page }) => {
+  await signIn(page, OWNER, 'Olive Owner');
+  await page.getByRole('button', { name: 'Manage' }).click();
+  const row = page.locator('.row-card', { hasText: 'The Lighthouse Cat' });
+  await row.getByRole('button', { name: 'Edit' }).click();
+  // A new day starts on today's date.
+  await row.getByRole('button', { name: 'Add a day' }).click();
+  await row.getByLabel('Day 1: note').fill('An invented day to remember');
+  await shot(page, 'special-day-1-manage');
+  await row.getByRole('button', { name: 'Save' }).click();
+  await expect(row.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  await page.getByRole('button', { name: 'Open The Lighthouse Cat' }).click();
+  const reader = page.getByRole('dialog', { name: 'The Lighthouse Cat' });
+  await expect(reader.locator('.occasion')).toContainText('An invented day to remember', { timeout: 10_000 });
+  await expect(page.locator('.egg-note.shown')).toContainText('A special day');
+  await page.waitForTimeout(1200);
+  await shot(page, 'special-day-2-cover');
+  // Opened, the note steps aside for the pages.
+  await reader.getByRole('button', { name: /Open the book|Continue reading/ }).click();
+  await expect(reader.locator('.occasion')).toHaveCount(0);
 });

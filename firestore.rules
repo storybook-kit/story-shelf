@@ -4,7 +4,8 @@ rules_version = '2';
 //
 // meta/access      { owners: [email] }            owners see every book and manage access
 // access/{email}   { name?, books: [bookId] }     the books one invited person may read
-// books/{bookId}   title, cloth, order, edition   a book; its pages live in the owner's Drive
+// books/{bookId}   title, cloth, order, edition,  a book; its pages live in the owner's Drive
+//                  days?                          days it marks every year, with a note (src/eggs.ts)
 //
 // The page Worker reads books/{bookId} with the reader's own ID token, so these rules also decide
 // which pages it will serve. Emails are lowercase; only verified emails count.
@@ -64,13 +65,14 @@ service cloud.firestore {
       allow list: if isOwner();
       allow create, update: if isOwner()
         && bookId.matches('^[a-z0-9-]{1,40}$')
-        && request.resource.data.keys().hasOnly(['title', 'cloth', 'order', 'edition'])
+        && request.resource.data.keys().hasOnly(['title', 'cloth', 'order', 'edition', 'days'])
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 120
         && request.resource.data.cloth is string
         && request.resource.data.cloth.matches('^#[0-9a-fA-F]{6}$')
-        && request.resource.data.order is number;
+        && request.resource.data.order is number
+        && (!('days' in request.resource.data) || (request.resource.data.days is list && request.resource.data.days.size() <= 6));
       allow delete: if isOwner();
     }
 

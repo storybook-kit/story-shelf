@@ -3,8 +3,9 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 /**
  * An invented storybook PDF shaped like the digital editions: a square cover, two-page spreads,
  * a square back cover (12 in = 864 pt). Soft shapes and a line of text per page; no real content.
+ * `night` makes that spread a night-time scene: a dark sky and a moon.
  */
-export async function makeBook(title: string, spreads: number, hue: [number, number, number]): Promise<Uint8Array> {
+export async function makeBook(title: string, spreads: number, hue: [number, number, number], { night }: { night?: number } = {}): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
   const serif = await pdf.embedFont(StandardFonts.TimesRoman);
@@ -23,6 +24,15 @@ export async function makeBook(title: string, spreads: number, hue: [number, num
 
   for (let i = 1; i <= spreads; i++) {
     const p = pdf.addPage([S * 2, S]);
+    if (i === night) {
+      const moonlight = rgb(0.86, 0.84, 0.74);
+      p.drawRectangle({ x: 0, y: 0, width: S * 2, height: S, color: rgb(0.07, 0.08, 0.16) });
+      p.drawCircle({ x: S * 1.5, y: S * 0.72, size: 70, color: moonlight });
+      p.drawText(`Page ${2 * i - 1}`, { x: 80, y: 90, size: 30, font: italic, color: moonlight });
+      p.drawText(`Page ${2 * i}`, { x: S * 2 - 190, y: 90, size: 30, font: italic, color: moonlight });
+      p.drawText(`On spread ${i}, it was night, and very quiet.`, { x: 80, y: S - 120, size: 32, font: serif, color: moonlight });
+      continue;
+    }
     p.drawRectangle({ x: 0, y: 0, width: S * 2, height: S, color: paper });
     p.drawEllipse({ x: S * (0.6 + 0.1 * (i % 3)), y: S * 0.45, xScale: 360, yScale: 230, color: wash(0.6) });
     p.drawEllipse({ x: S * (1.3 - 0.08 * (i % 2)), y: S * 0.4, xScale: 200, yScale: 160, color: wash(0.35) });

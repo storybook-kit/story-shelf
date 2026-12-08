@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { bookShift, faces, isNear, leafCount, pageLabel, showing, stackOrder } from './flip';
+import { bookShift, faces, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder } from './flip';
 
 // A digital edition: a cover, 3 spreads cut into 6 pages, a back cover = 8 pages.
 const PAGES = 8;
@@ -48,5 +48,12 @@ describe('single', () => {
     expect(showing(2, PAGES, 'single')).toEqual({ left: null, right: 2 });
     expect(pageLabel(2, PAGES, 'single')).toBe('Page 2 of 6');
     expect(pageLabel(7, PAGES, 'single')).toBe('Back cover');
+  });
+
+  test('the back cover is the last place, in both modes', () => {
+    expect(lastTurn(PAGES, 'single')).toBe(7);
+    expect(pageLabel(lastTurn(PAGES, 'single'), PAGES, 'single')).toBe('Back cover');
+    expect(lastTurn(PAGES, 'spread')).toBe(4);
+    expect(pageLabel(lastTurn(PAGES, 'spread'), PAGES, 'spread')).toBe('Back cover');
   });
 });

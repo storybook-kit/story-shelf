@@ -79,6 +79,18 @@ describe('books', () => {
     await assertFails(setDoc(doc(as(OWNER), 'books/Bad Id'), { title: 'x', cloth: '#56708f', order: 3, edition: null }));
     await assertFails(deleteDoc(doc(as(COUSIN), 'books/harbour')));
   });
+
+  test('special days: owners write at most six; the book’s readers, and only they, read them', async () => {
+    const day = (n: number) => ({ on: `01-${String(n).padStart(2, '0')}`, note: 'An invented day' });
+    const days = [1, 2, 3, 4, 5, 6].map(day);
+    await assertSucceeds(setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days }));
+    await assertFails(setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days: [...days, day(7)] }));
+    await assertFails(setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days: 'every day' }));
+    await assertFails(setDoc(doc(as(COUSIN), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null, days }));
+    const read = await assertSucceeds(getDoc(doc(as(COUSIN), 'books/harbour')));
+    expect(read.data()?.days).toHaveLength(6);
+    await assertFails(getDoc(doc(as(STRANGER), 'books/harbour')));
+  });
 });
 
 describe('access', () => {
