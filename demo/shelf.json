@@ -20,21 +20,21 @@
       "id": "the-moon-kettle",
       "title": "The Moon Kettle",
       "cloth": "#56708f",
-      "order": 1,
+      "order": 4,
       "editions": [
         {
           "id": "amber",
           "label": "Amber wash",
           "pages": 14,
           "bytes": 197380,
-          "version": "c591f750cffc"
+          "version": "7ff45d573584"
         },
         {
           "id": "blue",
           "label": "Blue wash",
           "pages": 14,
           "bytes": 205294,
-          "version": "8037873e9d9a"
+          "version": "92b211e1b773"
         }
       ]
     },
@@ -42,14 +42,14 @@
       "id": "a-hedgehog-goes-sailing",
       "title": "A Hedgehog Goes Sailing",
       "cloth": "#5f7a6e",
-      "order": 2,
+      "order": 5,
       "editions": [
         {
           "id": "sage",
           "label": "Sage wash",
           "pages": 12,
           "bytes": 172910,
-          "version": "e440a77b317d"
+          "version": "12348f33f08e"
         }
       ]
     },
@@ -57,14 +57,14 @@
       "id": "how-clouds-are-made",
       "title": "How Clouds Are Made",
       "cloth": "#9a6b78",
-      "order": 3,
+      "order": 6,
       "editions": [
         {
           "id": "rose",
           "label": "Rose wash",
           "pages": 10,
           "bytes": 140322,
-          "version": "9586fc728e4d"
+          "version": "a6e5f2557672"
         }
       ]
     }
