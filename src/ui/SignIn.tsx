@@ -17,7 +17,9 @@ function sendProblem(code: string): string {
   if (code === 'auth/invalid-email' || code === 'auth/missing-email') return "That doesn't look like an email address.";
   if (code === 'auth/quota-exceeded') return 'Too many sign-in links have gone out today. Please try again tomorrow, or sign in with Google.';
   if (code === 'auth/too-many-requests') return 'Too many tries for now. Please wait a little and try again.';
-  if (code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-continue-uri') return 'Sign-in links are not turned on for this library yet.';
+  if (code === 'auth/operation-not-allowed') return "Sign-in links are not turned on for this library yet. Please sign in with Google, or tell the library's owner.";
+  // The owner matches this address against the authorized domains `admin.ts email-link` lists.
+  if (code === 'auth/unauthorized-continue-uri') return `Sign-in links can't return to ${window.location.host} yet. Please sign in with Google, or tell the library's owner.`;
   return 'The link could not be sent. Please try again.';
 }
 
@@ -132,6 +134,8 @@ export function SignIn({ onDemo }: { onDemo: () => void }) {
                   forgetLink();
                   setProblem(null);
                   setStage('start');
+                  // The link form opens, and its address field takes the focus this button had.
+                  setEmailForm(true);
                 }}
               >
                 Use Google, or ask for a new link

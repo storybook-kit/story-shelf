@@ -252,6 +252,7 @@ test('a reader without a Google account signs in with a link sent to their email
   // There is a way back to the welcome, and the link stays usable.
   await phone.getByRole('button', { name: 'Use Google, or ask for a new link' }).click();
   await expect(phone.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  await expect(phone.getByLabel('Your email address')).toBeFocused();
   expect(new URL(phone.url()).search).toBe('');
   await phone.goto(first);
   await confirm.fill(GRAN);
