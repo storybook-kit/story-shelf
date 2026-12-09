@@ -11,15 +11,15 @@
           "id": "svg",
           "label": "Painted with the SVG kit",
           "pages": 30,
-          "bytes": 8701278,
-          "version": "5583ff48d151"
+          "bytes": 8703184,
+          "version": "ab1a3acbea80"
         },
         {
           "id": "codex-watercolour",
           "label": "Watercolour edition",
           "pages": 30,
-          "bytes": 7781190,
-          "version": "a0de1ef05fb4"
+          "bytes": 7779198,
+          "version": "8dbbb6f570f8"
         }
       ]
     },
@@ -33,15 +33,30 @@
           "id": "codex-cut-paper",
           "label": "Cut-paper edition",
           "pages": 26,
-          "bytes": 5676910,
-          "version": "2c5bf1621aa4"
+          "bytes": 5676820,
+          "version": "adff493b91b0"
         },
         {
           "id": "cartoon",
           "label": "Cartoon edition",
           "pages": 26,
-          "bytes": 2830958,
-          "version": "493619b4d628"
+          "bytes": 2831616,
+          "version": "8c32116c4a42"
+        }
+      ]
+    },
+    {
+      "id": "clover-and-the-honey-dance",
+      "title": "Clover and the Honey Dance",
+      "cloth": "#c98a1e",
+      "order": 3,
+      "editions": [
+        {
+          "id": "codex-coloured-pencil",
+          "label": "Coloured pencil edition",
+          "pages": 30,
+          "bytes": 7945510,
+          "version": "c24f0cf5edff"
         }
       ]
     },
@@ -52,18 +67,18 @@
       "order": 4,
       "editions": [
         {
-          "id": "amber",
-          "label": "Amber wash",
-          "pages": 14,
-          "bytes": 197380,
-          "version": "7ff45d573584"
+          "id": "risograph",
+          "label": "Risograph edition",
+          "pages": 26,
+          "bytes": 9259536,
+          "version": "9bc157f230cf"
         },
         {
-          "id": "blue",
-          "label": "Blue wash",
-          "pages": 14,
-          "bytes": 205294,
-          "version": "92b211e1b773"
+          "id": "codex-ink-wash",
+          "label": "Ink and wash edition",
+          "pages": 26,
+          "bytes": 2676556,
+          "version": "2a3eadb2b638"
         }
       ]
     },
@@ -74,11 +89,18 @@
       "order": 5,
       "editions": [
         {
-          "id": "sage",
-          "label": "Sage wash",
-          "pages": 12,
-          "bytes": 172910,
-          "version": "12348f33f08e"
+          "id": "linocut",
+          "label": "Linocut edition",
+          "pages": 26,
+          "bytes": 3051798,
+          "version": "120e0757a5fc"
+        },
+        {
+          "id": "cross-stitch",
+          "label": "Cross-stitch edition",
+          "pages": 26,
+          "bytes": 14509004,
+          "version": "2e76ed296125"
         }
       ]
     },
@@ -89,11 +111,18 @@
       "order": 6,
       "editions": [
         {
-          "id": "rose",
-          "label": "Rose wash",
-          "pages": 10,
-          "bytes": 140322,
-          "version": "a6e5f2557672"
+          "id": "stained-glass",
+          "label": "Stained glass edition",
+          "pages": 26,
+          "bytes": 3006266,
+          "version": "cb0c7bd1a922"
+        },
+        {
+          "id": "codex-chalk-pastel",
+          "label": "Chalk pastel edition",
+          "pages": 26,
+          "bytes": 4068844,
+          "version": "ac7ae16ee892"
         }
       ]
     }
