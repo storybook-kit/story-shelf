@@ -1,10 +1,44 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_PREFIX } from '../config';
 import { addDwell, countOpening, favouritePage, findEgg, isNightScene, occasionFor, readRecord, tapCounter, type ReadingRecord } from '../eggs';
 import { clampTurned, faces, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder, bookShift } from '../flip';
 import type { Book } from '../library';
 import { bookPageUrl, PageError } from '../pages';
 import { prefersReducedMotion, type Geometry } from './geometry';
+
+/** The title's sizes, largest first: it wraps to two lines, and steps down only if two are not enough. */
+const TITLE_SIZES = [17, 15, 13];
+
+/** How many lines a block of text takes, counted from its line boxes. */
+function lineCount(el: HTMLElement): number {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  return new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
+}
+
+/** Sets the title's size to the largest of TITLE_SIZES that keeps it within two lines. */
+function useTwoLineTitle(title: string, width: number) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let live = true;
+    const fit = () => {
+      if (!live) return;
+      for (const size of TITLE_SIZES) {
+        el.style.fontSize = `${size}px`;
+        if (lineCount(el) <= 2) return;
+      }
+    };
+    fit();
+    // The book's typeface may arrive after the first measurement, with other widths.
+    void document.fonts?.ready.then(fit);
+    return () => {
+      live = false;
+    };
+  }, [title, width]);
+  return ref;
+}
 
 interface Props {
   book: Book;
@@ -289,6 +323,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
     stage.current?.focus({ preventScroll: true });
   }, []);
   const knock = useRef(tapCounter(3));
+  const titleRef = useTwoLineTitle(given.title, geometry.cx);
   const occasion = useMemo(() => occasionFor(given, new Date()), [given]);
   const [confetti, setConfetti] = useState(() => !!occasion && !prefersReducedMotion());
   const confettiDone = useCallback(() => setConfetti(false), []);
@@ -510,11 +545,18 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
   return (
     <div className={`reading${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={book.title}>
       <div className="reading-bar">
-        <button className="dark-button" onClick={close}>
-          Back to the shelf
+        <button className="dark-button back" onClick={close} aria-label="Back to the shelf">
+          <span className="back-long">Back to the shelf</span>
+          <span className="back-short">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Shelf
+          </span>
         </button>
         <div className="book-title">
           <span
+            ref={titleRef}
             className="title-text"
             onClick={() => {
               if (!knock.current() || closing) return;

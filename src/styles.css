@@ -379,6 +379,16 @@ button {
   .reading-bar .dark-button.fullscreen {
     display: none;
   }
+  /* A narrow back button leaves the title room for its whole name. */
+  .reading-bar .back .back-long {
+    display: none;
+  }
+  .reading-bar .back .back-short {
+    display: inline-flex;
+  }
+  .reading-bar .back {
+    padding: 8px 14px 8px 10px;
+  }
 }
 
 .shelf-back.is-empty {
@@ -432,25 +442,58 @@ button {
   }
 }
 
+/*
+ * The bar's row stays 56px, so the page keeps its place. A title on two lines, with an art edition
+ * under it, grows downwards over the room's empty space above the page, and stays above the stage
+ * so the edition stays in reach.
+ */
 .reading-bar {
+  --bar-button: 38px;
+  position: relative;
+  z-index: 2;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   padding: 0 16px;
-  padding-top: env(safe-area-inset-top);
+  /* The buttons sit where centring them in the 56px row would put them. */
+  padding-top: calc(env(safe-area-inset-top) + (56px - var(--bar-button)) / 2);
   gap: 12px;
+}
+
+.reading-bar .dark-button {
+  height: var(--bar-button);
 }
 
 .reading-bar .book-title {
   flex: 1;
   min-width: 0;
+  min-height: var(--bar-button);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
   text-align: center;
   font-size: 17px;
   font-weight: 560;
+  line-height: 1.2;
   opacity: 0.9;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+/* The whole name, on up to two balanced lines; useTwoLineTitle steps the size down if needed. */
+.reading-bar .title-text {
+  display: block;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.reading-bar .back {
+  flex: none;
+}
+
+.reading-bar .back-short {
+  display: none;
+  align-items: center;
+  gap: 4px;
 }
 
 .dark-button {
@@ -1155,12 +1198,6 @@ button {
 
 .art-choice option {
   color: var(--ink);
-}
-
-.reading-bar .book-title:has(.art-choice),
-.reading-bar .book-title:has(.occasion) {
-  white-space: normal;
-  line-height: 1.2;
 }
 
 /* The sample library's note under the bar. */
