@@ -10,9 +10,10 @@ it works; these are the rules for changing it.
   test. Tests use the invented books from `e2e/make-book.ts`.
 - The one kind of book content here is the demo's sample books in `demo/`. They are invented for
   the demo (made-up characters and places, nothing from a family's book), served to anyone by their
-  own static Worker (`samples/wrangler.toml`, never Hosting), and checked by
-  `bun scripts/demo-bundle.ts shelf` before they are published. The sample library (`/sample`) asks
-  Firestore and the page Worker for nothing.
+  own static Worker (`samples/wrangler.toml`, never Hosting) and by the demo-only site on GitHub
+  Pages (`scripts/demo-site.ts`), and checked by `bun scripts/demo-bundle.ts shelf` before they are
+  published. The sample library (`/sample`) asks Firestore and the page Worker for nothing; the
+  demo-only site creates no Firebase at all and is built with no deployment's settings.
 - No deployment's settings or people: `deploy.config.json` is ignored here and lives with the
   deployment (README "Setting up"). Invented addresses and names in tests (`example.test`). No
   real email address, project id, client id or Worker address in code, docs or commit messages.

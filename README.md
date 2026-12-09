@@ -9,6 +9,9 @@ owner's Google Drive and reach a reader only through the page Worker, after sign
 per-book check. Each deployment keeps its own settings (`deploy.config.json`) outside this
 repository. The demo's sample books in `demo/` are invented and public by design.
 
+**Try it:** https://storybook-kit.github.io/story-shelf/ is the demo-only site, with sample books
+and no sign-in.
+
 ## How access works
 
 | Who | Signs in with | Sees |
@@ -134,6 +137,29 @@ full read of that edition transfers; the script prints it. Illustrated pages run
 350 KB each, so a 32-page edition is about 5 to 11 MB per full read. Hosting serves only the app
 shell, about 0.5 MB per first visit, the same as before the demo.
 
+### The demo-only site
+
+https://storybook-kit.github.io/story-shelf/ is the sample library on its own, published from this
+repository by GitHub Pages. It is a separate build, `bun scripts/demo-site.ts`, and belongs to no
+deployment:
+
+- The app opens straight onto the sample shelf. It has no sign-in page and no Sign in button, and
+  it creates no Firebase app: anything that reached for Firebase would throw.
+- The build reads no `.env` file and is given no `VITE_*` setting but its own, so no deployment's
+  project, Worker or address can reach it.
+- The sample books are copied in beside the app (`demo/`, without the Worker's `_headers`), after
+  `demo-bundle.ts shelf` has checked every bundle.
+- `e2e/demo-site.spec.ts` serves the build under `/story-shelf/` as Pages does, reads a book, and
+  checks that the page asks no other address for anything.
+
+`.github/workflows/pages.yml` builds it on every push to `main` and deploys it to the `github-pages`
+environment, which only `main` can deploy to. It needs no secret. The site is about 35 MB, against
+GitHub Pages' limits of 1 GB per site and a soft 100 GB of transfer a month.
+
+```sh
+bun scripts/demo-site.ts [--base /story-shelf/] [--out dist-demo]
+```
+
 ## Development
 
 Requires bun and Java 21 (for the Firebase emulators).
@@ -143,7 +169,7 @@ bun install
 bun run lint           # TypeScript, app and Worker
 bun run test           # unit tests: Worker routes and access, flip-book arithmetic
 bun run test:rules     # Firestore rules, and the Worker reading through them, on the emulator
-bun run e2e            # browser tests: publish, share, read, on desktop and phone sizes
+bun run e2e            # browser tests: publish, share, read, on desktop and phone sizes; the demo-only site
 ```
 
 `bun run e2e` builds the app against the emulators (project `demo-storybooks`) and runs
@@ -223,7 +249,7 @@ One time, by the owner:
 | `src/publish.ts` | PDF to page images to Drive |
 | `worker/` | the page Worker |
 | `firestore.rules`, `rules-test/` | the rules and their emulator tests |
-| `scripts/` | deploy, local page and sample servers, the sample-book bundler, emulator seeding, owner bootstrap, icons |
+| `scripts/` | deploy, the demo-only site's build, local page and sample servers, the sample-book bundler, emulator seeding, owner bootstrap, icons |
 | `demo/`, `samples/` | the demo's invented sample books and the static Worker that serves them |
 
 ## License

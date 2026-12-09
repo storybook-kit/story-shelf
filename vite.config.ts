@@ -4,7 +4,13 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // The app shell only is public; every book page comes from the page Worker after sign-in, and the
 // service worker never caches those responses. The demo's sample books come from their own Worker.
+// The demo-only site (scripts/demo-site.ts) is served from a project path such as /story-shelf/.
+const base = process.env.STORY_SHELF_BASE || '/';
+
 export default defineConfig({
+  base,
+  // The demo-only site reads no .env file, so no deployment's settings can reach it.
+  envDir: process.env.VITE_DEMO_ONLY === '1' ? false : undefined,
   plugins: [
     react(),
     VitePWA({
@@ -18,7 +24,8 @@ export default defineConfig({
         background_color: '#f4ecdf',
         display: 'standalone',
         orientation: 'any',
-        start_url: '/',
+        start_url: base,
+        scope: base,
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
