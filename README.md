@@ -128,13 +128,13 @@ bun scripts/demo-bundle.ts shelf
   ships: `shelf` refuses it in `demo/`, and `add --images` refuses a folder whose `manifest.json` has
   it.
 - It needs `pdftoppm` (`brew install poppler`) and `cwebp` (`brew install webp`).
-- `bun scripts/demo-placeholders.ts` remakes the placeholder books from `e2e/make-book.ts`.
 
 **Bandwidth.** Cloudflare serves a Worker's static assets free, with no bandwidth limit, and the
 samples Worker runs no script, so a visit costs no Worker request either. Pages load only as a
 reader reaches them and are cached by the browser for a day. `bytes` in each manifest is what one
-full read of that edition transfers; the script prints it. Illustrated pages run about 150 to
-350 KB each, so a 32-page edition is about 5 to 11 MB per full read. Hosting serves only the app
+full read of that edition transfers; the script prints it. Pages run about 100 to 350 KB each, and
+about 550 KB in a cross-stitch edition, whose texture compresses poorly; a 26- to 30-page edition
+is about 2.7 to 14.5 MB per full read. Hosting serves only the app
 shell, about 0.5 MB per first visit, the same as before the demo.
 
 ### The demo-only site
@@ -153,7 +153,7 @@ deployment:
   checks that the page asks no other address for anything.
 
 `.github/workflows/pages.yml` builds it on every push to `main` and deploys it to the `github-pages`
-environment, which only `main` can deploy to. It needs no secret. The site is about 35 MB, against
+environment, which only `main` can deploy to. It needs no secret. The site is about 80 MB, against
 GitHub Pages' limits of 1 GB per site and a soft 100 GB of transfer a month.
 
 ```sh
