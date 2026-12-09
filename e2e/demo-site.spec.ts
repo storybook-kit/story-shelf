@@ -43,3 +43,50 @@ test('the demo-only site: the sample library alone, from its own folder, nothing
   expect(elsewhere).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+// A phone's reading bar: the whole title on up to two lines, beside a narrow back button, clear of
+// the page. The longest sample title, which has an art-edition choice too, and a shorter one. At
+// 320px, which stands in for a 412px phone with its text set about 1.3 times larger, the title may
+// step down a size to stay within two lines.
+for (const width of [320, 360, 412]) {
+  test(`the reader's title on a ${width}px phone: whole, on two lines at most, clear of the page`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto('/story-shelf/');
+    for (const title of ['The Best Puddle in the Whole Farmyard', 'Clover and the Honey Dance']) {
+      await page.getByRole('button', { name: `Open ${title}` }).click();
+      const reader = page.getByRole('dialog', { name: title });
+      await reader.getByRole('button', { name: 'Open the book' }).click({ timeout: 10_000 });
+      await reader.getByRole('button', { name: 'Next page' }).click();
+      await page.waitForTimeout(900);
+
+      const text = reader.locator('.reading-bar .title-text');
+      await expect(text).toHaveText(title);
+      const fit = await text.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = new Set(Array.from(range.getClientRects(), (r) => Math.round(r.top))).size;
+        const box = range.getBoundingClientRect();
+        return { lines, left: box.left, right: box.right, bottom: box.bottom, clipped: el.scrollWidth > el.clientWidth + 1, size: parseFloat(getComputedStyle(el).fontSize) };
+      });
+      expect(fit.lines).toBeLessThanOrEqual(2);
+      expect(fit.clipped).toBe(false);
+      expect(fit.left).toBeGreaterThanOrEqual(0);
+      expect(fit.right).toBeLessThanOrEqual(width);
+      if (width >= 360) expect(fit.size).toBe(17);
+      else expect(fit.size).toBeGreaterThanOrEqual(13);
+
+      const back = (await reader.getByRole('button', { name: 'Back to the shelf' }).boundingBox())!;
+      expect(back.width).toBeLessThan(90);
+      const pageTop = (await reader.locator('.book').boundingBox())!.y;
+      const choice = reader.getByLabel('Art edition');
+      const barBottom = (await choice.count()) ? (await choice.boundingBox())!.y + (await choice.boundingBox())!.height : fit.bottom;
+      expect(barBottom).toBeLessThan(pageTop);
+      if (width === 412) await page.screenshot({ path: `test-results/shots/demo-site-title-${title.split(' ').at(-1)!.toLowerCase()}-412.png` });
+
+      await reader.getByRole('button', { name: 'Back to the shelf' }).click();
+      await expect(reader).toHaveCount(0, { timeout: 8000 });
+      // The book flies back to its place; the shelf takes the next tap once it has landed.
+      await page.waitForTimeout(1500);
+    }
+  });
+}
