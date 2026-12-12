@@ -112,6 +112,39 @@ describe('books', () => {
     expect(read.data()?.days).toHaveLength(6);
     await assertFails(getDoc(doc(as(STRANGER), 'books/harbour')));
   });
+
+  test('series, number in the series, kind and ages: owners set them within their limits; the book’s readers read them', async () => {
+    const base = { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: null };
+    const harbour = (extra: Record<string, unknown>) => setDoc(doc(as(OWNER), 'books/harbour'), { ...base, ...extra });
+    const good = { series: 'Harbour Tales', seriesOrder: 2, kind: 'Bedtime verse', ages: '4-7' };
+    await assertSucceeds(harbour(good));
+    await assertSucceeds(harbour({ series: 's'.repeat(60), seriesOrder: 1.5, kind: 'k'.repeat(40), ages: 'a'.repeat(10) }));
+    // Each is optional: a book with none of them, or only some, is fine.
+    await assertSucceeds(harbour({}));
+    await assertSucceeds(harbour({ kind: 'Counting' }));
+    for (const bad of [
+      { series: '' },
+      { series: 's'.repeat(61) },
+      { series: 3 },
+      { seriesOrder: '2' },
+      { seriesOrder: null },
+      { kind: '' },
+      { kind: 'k'.repeat(41) },
+      { kind: ['Counting'] },
+      { ages: '' },
+      { ages: 'a'.repeat(11) },
+      { ages: 4 },
+      { shelf: 'top' },
+    ])
+      await assertFails(harbour({ ...good, ...bad }));
+    // Only owners write them.
+    await assertFails(setDoc(doc(as(COUSIN), 'books/harbour'), { ...base, ...good }));
+    await assertFails(updateDoc(doc(as(COUSIN), 'books/harbour'), { series: 'Mine' }));
+    await assertSucceeds(harbour(good));
+    const read = await assertSucceeds(getDoc(doc(as(COUSIN), 'books/harbour')));
+    expect(read.data()).toMatchObject(good);
+    await assertFails(getDoc(doc(as(STRANGER), 'books/harbour')));
+  });
 });
 
 describe('access', () => {

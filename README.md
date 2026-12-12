@@ -24,7 +24,8 @@ place when it is ready.
 
 - **Firestore security rules** (`firestore.rules`) decide everything. `meta/access` lists the
   owners, `access/{email}` lists the books one reader may open, `books/{id}` holds a book's title,
-  cloth colour, order and current edition. A reader can read their own grant and the books in it,
+  cloth colour, order and current edition, and optionally its series, number in the series, kind
+  and ages (see "Reading"). A reader can read their own grant and the books in it,
   nothing else, and cannot list the shelf. Only verified emails count.
 - **Sign-in links** are for readers without a Google account. They ask for one on the sign-in
   page, Firebase emails it to that address, and opening it signs that address in, verified. A link
@@ -75,8 +76,19 @@ A book folder holds one folder per art edition in the sample bundles' layout (`m
 and its pages in reading order, see `src/demo-format.ts`); `rank` picks the edition that leads. A
 book in more than one edition gets the reader's art picker, as the samples do. Each run uploads
 only the editions whose pages changed, writes `books/{id}` (a new book stands after the shelf's
-last; an existing one keeps its place and special days), and moves replaced pages to Drive's bin.
-Owners see the book at once; no reader is given it: an owner does that in **Manage**.
+last; an existing one keeps its place, its special days and its other editions), and moves
+replaced pages to Drive's bin. Owners see the book at once; no reader is given it: an owner does
+that in **Manage**.
+
+A manifest may also give the book's place on a large shelf (see "Reading"). Its editions agree on
+these keys, and an existing book keeps any of them its manifest leaves out:
+
+| Key | What |
+|---|---|
+| `series` | the series, 1 to 60 characters, such as `"The Lantern Fox"` |
+| `seriesOrder` | its number in the series |
+| `kind` | the kind of book, 1 to 40 characters, such as `"Bedtime verse"` |
+| `ages` | the ages it is for, 1 to 10 characters, such as `"4-7"` |
 
 The write to `books/{id}` succeeds only if nobody changed the book during the run; a book may have
 at most eight editions, counting those already on the shelf. Exit 0 is done, 1 a remote failure
@@ -93,13 +105,29 @@ grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish rout
 
 ## Reading
 
-- Tap a spine: the book slides off the shelf and lands closed, on its cover. Tap the cover or
-  **Open the book** (**Continue reading** when there is a saved place) to open it.
+- Up to 12 readable books stand on one plain shelf, spines out. The books of a series stand
+  together, in their order, between two wooden bookends.
+- With more than 12, the shelf holds box sets instead. Each series has its own cloth box with a
+  paper label, its count, and its books' coloured tops showing over the rim. A book without a
+  series goes into the box for its kind, and a book with neither into **More books**. Tap a box
+  to open its tray under the shelf: the covers in reading order (number in the series, then shelf
+  order, then title), numbered for a series, scrolling sideways. Escape or the close button puts
+  the box back. Covers are fetched only for an open tray and the face-out book.
+- Age chips (**All** and each age on the shelf) filter the boxes when there are boxes and at least
+  two ages.
+- An owner sets a book's series, number in the series, kind and ages in **Manage** (Edit), or
+  publishes them with the book (see "Publishing from page images"). The rules check them: 1 to 60
+  characters for a series, a number for its place in it, 1 to 40 for a kind, 1 to 10 for ages.
+- A heart on a book's closed cover adds it to **Favourites** or takes it out. Favourites are kept
+  on the device, not in the library. On a boxed shelf they get a box on the top shelf beside the
+  face-out book, hidden while it is empty.
+- Tap a spine, or a cover in a tray: the book slides off the shelf and lands closed, on its cover.
+  Tap the cover or **Open the book** (**Continue reading** when there is a saved place) to open it.
 - Turn pages by tapping the right or left side, swiping, the arrow keys, or Next and Back.
 - Wide screens show two-page spreads; a phone held upright shows one page at a time.
 - The app remembers each reader's place per book and edition, and the book last read stands
   face-out on the shelf.
-- With reduced motion set on the device, books open and pages change without animation.
+- With reduced motion set on the device, books open, pages change and boxes open without animation.
 - The shelf and the reader hide eight small curiosities for anyone who explores; none gets in the
   way of reading. [EASTER-EGGS.md](EASTER-EGGS.md) says where each one hides (spoilers). An owner
   can give a book special days in Manage, which show a note on the book's cover on those days.
@@ -208,7 +236,7 @@ Requires bun and Java 21 (for the Firebase emulators).
 ```sh
 bun install
 bun run lint           # TypeScript, app and Worker
-bun run test           # unit tests: Worker routes and access, flip-book arithmetic
+bun run test           # unit tests: Worker routes and access, flip-book arithmetic, the shelf's boxes, publishing
 bun run test:rules     # Firestore rules, and the Worker reading through them, on the emulator
 bun run e2e            # browser tests: publish, share, read, on desktop and phone sizes; the demo-only site
 ```
@@ -217,7 +245,8 @@ bun run e2e            # browser tests: publish, share, read, on desktop and pho
 `scripts/dev-pages.ts`, the real Worker handler with Google and Drive stood in for, and
 `scripts/dev-samples.ts`, which serves the fixture sample library (`e2e/fixtures/demo`, through
 `STORY_SHELF_DEMO_DIR`) on its own origin (port 8788) as the samples Worker does. The test books are
-invented: PDFs made by `e2e/make-book.ts`, and the two fixture books `scripts/demo-fixture.ts` bundles
+invented: PDFs made by `e2e/make-book.ts`, a library of invented box-set books (`e2e/box-library.ts`, its
+pages drawn in the browser), and the two fixture books `scripts/demo-fixture.ts` bundles
 from them. No family book is used in tests.
 
 A local run by hand: start the emulators (`bunx firebase emulators:start --project demo-storybooks`),
@@ -285,7 +314,9 @@ One time, by the owner:
 
 | Path | What |
 |---|---|
-| `src/ui/` | the screens: sign-in, shelf, the flying book, the reader, Manage |
+| `src/ui/` | the screens: sign-in, the shelf and its box trays, the flying book, the reader, Manage |
+| `src/boxes.ts` | how the shelf arranges a library: bookends, box sets, reading order, the age filter |
+| `src/favourites.ts` | this device's favourite books |
 | `src/flip.ts` | the flip-book's arithmetic (leaves, faces, stacking, labels) |
 | `src/eggs.ts` | the curiosities: the found set, special days, the reading record (EASTER-EGGS.md) |
 | `src/library.ts` | Firestore reads and owner writes |

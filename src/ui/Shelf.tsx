@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { plainItems, type BoxSet, type PlainItem } from '../boxes';
 import { STORAGE_PREFIX } from '../config';
 import { findEgg, tapCounter } from '../eggs';
 import type { Book } from '../library';
 import { bookPageUrl } from '../pages';
+import { BoxTray } from './BoxTray';
 import { inkFor } from './color';
 import type { Origin } from './Lift';
 
@@ -18,6 +20,14 @@ interface Props {
   hopping?: boolean;
   /** Someone drummed on a shelf board. */
   onDrum?: () => void;
+  /** A large library's box sets (src/boxes.ts), already filtered by age; null for a plain shelf. */
+  boxes?: BoxSet[] | null;
+  /** The favourites box on the top shelf; shown only when it holds a book. */
+  favourites?: BoxSet | null;
+  /** The box whose tray is open. */
+  openBox?: string | null;
+  onToggleBox?: (id: string) => void;
+  onCloseBox?: () => void;
 }
 
 const GAP = 3;
@@ -128,24 +138,72 @@ function FaceOut({ book, label, height, away, onOpen }: { book: Book; label: str
   );
 }
 
-/** Packs the spines into shelves as wide as the bookcase. */
-function pack(books: Book[], width: number, firstRowTaken: number): Book[][] {
-  const rows: Book[][] = [[]];
+const BOOKEND_W = 12;
+const BOOKEND_MARGIN = 6;
+
+/** Packs items of known widths into shelves as wide as the bookcase. */
+function pack<T>(items: T[], widthOf: (t: T) => number, width: number, firstRowTaken: number): T[][] {
+  const rows: T[][] = [[]];
   let used = firstRowTaken;
-  for (const b of books) {
-    const w = spineWidth(b) + GAP;
+  for (const it of items) {
+    const w = widthOf(it) + GAP;
     if (used + w > width && rows[rows.length - 1]!.length > 0) {
       rows.push([]);
       used = 0;
     }
-    rows[rows.length - 1]!.push(b);
+    rows[rows.length - 1]!.push(it);
     used += w;
   }
   return rows;
 }
 
-export function Shelf({ books, featured: feature, away, owner, onOpen, hopping, onDrum }: Props) {
-  const featured = feature?.book ?? null;
+/** A wooden bookend, at either end of a series on a plain shelf. */
+function Bookend({ series, at }: { series: string; at: 'start' | 'end' }) {
+  return <span className={`bookend ${at}`} data-series={series} aria-hidden="true" />;
+}
+
+/** A box set's width: a little wider for every book in it, up to a dozen. */
+export function boxWidth(box: BoxSet, narrow: boolean): number {
+  return (narrow ? 54 : 74) + Math.min(box.books.length, 12) * (narrow ? 2 : 3);
+}
+
+/** A cloth slipcase: a paper label with its name, its count, and its books' coloured tops over the rim. */
+function BoxCase({ box, width, height, open, onToggle }: { box: BoxSet; width: number; height: number; open: boolean; onToggle: (id: string) => void }) {
+  const count = box.books.length;
+  return (
+    <button
+      className={`box box-${box.type}${open ? ' open' : ''}`}
+      data-box={box.id}
+      style={{ '--cloth': box.cloth, '--spine-ink': inkFor(box.cloth), width, height } as React.CSSProperties}
+      aria-label={`${box.name}, ${count} ${count === 1 ? 'book' : 'books'}`}
+      aria-expanded={open}
+      aria-controls={open ? 'box-tray' : undefined}
+      onClick={() => onToggle(box.id)}
+    >
+      <span className="box-tops" aria-hidden="true">
+        {box.books.slice(0, 12).map((b) => (
+          <span key={b.id} style={{ background: b.cloth }} />
+        ))}
+      </span>
+      <span className="box-label" aria-hidden="true">
+        <span className="box-name">{box.name}</span>
+      </span>
+      <span className="box-count" aria-hidden="true">
+        {box.type === 'favourites' && <span className="heart">♥</span>}
+        {count}
+      </span>
+    </button>
+  );
+}
+
+/** The width the bookcase leaves for books on one shelf, as styles.css lays it out. */
+function innerWidth(width: number): number {
+  const vw = window.innerWidth;
+  const clamp = (lo: number, v: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  return width - 2 * clamp(10, vw * 0.02, 22) - 2 * clamp(12, vw * 0.03, 36);
+}
+
+export function Shelf(props: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(800);
   useLayoutEffect(() => {
@@ -156,32 +214,44 @@ export function Shelf({ books, featured: feature, away, owner, onOpen, hopping, 
     setWidth(el.clientWidth);
     return () => ro.disconnect();
   }, []);
+  return (
+    <div className="bookcase-wrap" ref={ref}>
+      {props.boxes ? <BoxShelves {...props} boxes={props.boxes} width={width} /> : <PlainShelves {...props} width={width} />}
+    </div>
+  );
+}
 
+/** Up to a dozen books: one plain shelf, spines out, a series between bookends. */
+function PlainShelves({ books, featured: feature, away, owner, onOpen, hopping, onDrum, width }: Props & { width: number }) {
+  const featured = feature?.book ?? null;
   const height = width < 520 ? 196 : width < 900 ? 236 : 270;
   const inner = width - (width < 520 ? 24 : 72);
   const faceW = featured ? height * 0.9 + 16 : 0;
   const plantW = 72;
   // The face-out book stands instead of its spine, not as well as it.
-  const spines = books.filter((b) => b.id !== featured?.id);
-  const spinesW = spines.reduce((s, b) => s + spineWidth(b) + GAP, 0);
+  const items = plainItems(books.filter((b) => b.id !== featured?.id));
+  const spines = items.flatMap((it) => ('book' in it ? [it.book] : []));
+  const widthOf = (it: PlainItem) => ('book' in it ? spineWidth(it.book) : BOOKEND_W + BOOKEND_MARGIN);
+  const itemsW = items.reduce((s, it) => s + widthOf(it) + GAP, 0);
   // The face-out book and the plant share the first shelf with the spines when they fit; otherwise
   // they get the top shelf to themselves.
-  const together = spinesW + faceW + plantW <= inner;
-  const rows = together || spines.length === 0 ? pack(spines, inner, faceW + plantW) : [[] as Book[], ...pack(spines, inner, 0)];
+  const together = itemsW + faceW + plantW <= inner;
+  const rows = together || items.length === 0 ? pack(items, widthOf, inner, faceW + plantW) : [[] as PlainItem[], ...pack(items, widthOf, inner, 0)];
   // As wide as the books need, with room to breathe, up to the room's width.
-  const used = Math.max(...rows.map((row, r) => row.reduce((s, b) => s + spineWidth(b) + GAP, r === 0 ? faceW + plantW : 0)));
+  const used = Math.max(...rows.map((row, r) => row.reduce((s, it) => s + widthOf(it) + GAP, r === 0 ? faceW + plantW : 0)));
   const caseWidth = Math.min(width, Math.max(Math.min(width, 560), used + (width < 520 ? 24 : 72) + 140));
 
   return (
-    <div className="bookcase-wrap" ref={ref}>
     <div className={`bookcase${hopping ? ' hopping' : ''}`} style={{ width: caseWidth }}>
       {rows.map((row, r) => (
         <div className="shelf-row" key={r}>
           <div className={books.length === 0 ? 'shelf-back is-empty' : 'shelf-back'} style={{ '--spine-h': `${height}px` } as React.CSSProperties}>
             {r === 0 && <Plant />}
-            {row.map((b, i) => (
-              <Spine key={b.id} book={b} height={height} away={away === b.id} leaning={r === rows.length - 1 && i === row.length - 1 && row.length > 2} place={spines.indexOf(b)} onOpen={onOpen} />
-            ))}
+            {row.map((it, i) => {
+              if (!('book' in it)) return <Bookend key={`${it.bookend}:${it.series}`} series={it.series} at={it.bookend} />;
+              const b = it.book;
+              return <Spine key={b.id} book={b} height={height} away={away === b.id} leaning={r === rows.length - 1 && i === row.length - 1 && row.length > 2} place={spines.indexOf(b)} onOpen={onOpen} />;
+            })}
             {r === 0 && featured && <FaceOut book={featured} label={feature!.label} height={height} away={away === featured.id} onOpen={onOpen} />}
             {books.length === 0 && r === 0 && (
               <p className="empty-note">{owner ? 'The shelf is empty. Add a book from Manage.' : 'No books on your shelf yet. Ask whoever invited you to add this address.'}</p>
@@ -191,6 +261,42 @@ export function Shelf({ books, featured: feature, away, owner, onOpen, hopping, 
         </div>
       ))}
     </div>
-    </div>
   );
+}
+
+/**
+ * A large library: the top shelf holds the plant, the favourites box and the face-out book; below
+ * it, a box set per series and kind. An open box's tray slides out under its shelf.
+ */
+function BoxShelves({ boxes, favourites, featured: feature, away, onOpen, hopping, onDrum, openBox, onToggleBox, onCloseBox, width }: Props & { boxes: BoxSet[]; width: number }) {
+  const featured = feature?.book ?? null;
+  const narrow = width < 520;
+  const height = narrow ? 170 : width < 900 ? 210 : 230;
+  const inner = innerWidth(width);
+  const widthOf = (b: BoxSet) => boxWidth(b, narrow) + 4;
+  const fav = favourites && favourites.books.length ? favourites : null;
+  const rows: BoxSet[][] = [fav ? [fav] : [], ...(boxes.length ? pack(boxes, widthOf, inner, 0) : [])];
+  const toggle = (id: string) => onToggleBox?.(id);
+  const all = fav ? [fav, ...boxes] : boxes;
+  const open = all.find((b) => b.id === openBox) ?? null;
+
+  // One flat list, so the tray keeps its identity (its focus, its scroll, no second entrance)
+  // when a resize moves its box to another shelf.
+  const children = rows.flatMap((row, r) => {
+    const shelf = (
+      <div className="shelf-row" key={`row-${r}`}>
+        <div className="shelf-back" style={{ '--spine-h': `${height}px` } as React.CSSProperties}>
+          {r === 0 && <Plant />}
+          {row.map((b) => (
+            <BoxCase key={b.id} box={b} width={boxWidth(b, narrow)} height={b.type === 'favourites' ? Math.round(height * 0.82) : height} open={b.id === openBox} onToggle={toggle} />
+          ))}
+          {r === 0 && featured && <FaceOut book={featured} label={feature!.label} height={height} away={away === featured.id} onOpen={onOpen} />}
+        </div>
+        <Board onDrum={onDrum} />
+      </div>
+    );
+    return open && row.includes(open) ? [shelf, <BoxTray key={`tray-${open.id}`} box={open} away={away} narrow={narrow} onOpen={onOpen} onClose={() => onCloseBox?.()} />] : [shelf];
+  });
+
+  return <div className={`bookcase boxed${hopping ? ' hopping' : ''}`}>{children}</div>;
 }

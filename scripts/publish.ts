@@ -8,12 +8,15 @@
  * (src/demo-format.ts): manifest.json and its pages in reading order, cover first and back cover
  * last, square, WebP, PNG or JPEG. Every edition of one book names the same `book`, `title` and
  * `cloth`; `rank` picks the edition that leads (lowest first). A manifest marked `preview` is refused.
+ * Optional `series` (1 to 60 characters), `seriesOrder` (a number), `kind` (1 to 40) and `ages`
+ * (1 to 10, such as "4-7") place the book on a large shelf (src/boxes.ts); its editions agree on them.
  *
  * For each book it uploads the pages of every edition that is new or changed (an edition's version
  * is a hash of its pages, so an unchanged one is skipped) through the page Worker's publish route,
  * into the owner's Drive, then writes books/{id} with its art editions, and moves the pages of a
  * replaced edition to Drive's bin. A new book stands after the shelf's last; an existing book keeps
- * its place, its special days and any edition this run does not name. Owners see every book; no
+ * its place, its special days, any edition this run does not name, and any of series, seriesOrder,
+ * kind and ages its manifest does not give. Owners see every book; no
  * reader is given one: an owner does that in Manage.
  *
  * Exit codes: 0 done; 1 a remote failure, or the book changed during the run (run again); 2 the
@@ -38,7 +41,10 @@ const MAX_PAGE_BYTES = 8 * 1024 * 1024;
 const MAX_EDITIONS = 8;
 const UPLOADS_AT_ONCE = 3;
 /** Manifest keys this script reads or allows; `version` and `size`/`bytes` are informational. */
-const KEYS = new Set(['format', 'book', 'title', 'cloth', 'order', 'edition', 'label', 'rank', 'pages', 'size', 'bytes', 'version']);
+const KEYS = new Set(['format', 'book', 'title', 'cloth', 'order', 'edition', 'label', 'rank', 'pages', 'size', 'bytes', 'version', 'series', 'seriesOrder', 'kind', 'ages']);
+/** The book's optional shelf fields (src/library.ts) and the longest text each may be; firestore.rules checks the same. */
+const SHELF_TEXT = { series: 60, kind: 40, ages: 10 } as const;
+const SHELF_KEYS = ['series', 'seriesOrder', 'kind', 'ages'] as const;
 
 /** Exit 2: the command or a book folder is wrong; nothing was changed. */
 function fail(msg: string): never {
@@ -61,6 +67,18 @@ interface Manifest {
   label: string;
   rank?: number;
   pages: string[];
+  series?: string;
+  seriesOrder?: number;
+  kind?: string;
+  ages?: string;
+}
+
+/** Where a book stands on a large shelf: its series and number in it, its kind, its ages. */
+export interface ShelfFields {
+  series?: string;
+  seriesOrder?: number;
+  kind?: string;
+  ages?: string;
 }
 
 export interface LocalEdition {
@@ -72,7 +90,7 @@ export interface LocalEdition {
   pages: { path: string; type: string }[];
 }
 
-export interface LocalBook {
+export interface LocalBook extends ShelfFields {
   id: string;
   title: string;
   cloth: string;
@@ -80,11 +98,28 @@ export interface LocalBook {
   editions: LocalEdition[];
 }
 
+/** A manifest's shelf fields, checked and trimmed; throws with what is wrong. */
+function shelfFieldsOf(m: Record<string, unknown>, mpath: string): ShelfFields {
+  const out: ShelfFields = {};
+  for (const [key, max] of Object.entries(SHELF_TEXT) as [keyof typeof SHELF_TEXT, number][]) {
+    if (!(key in m)) continue;
+    const v = m[key];
+    if (typeof v !== 'string' || !v.trim() || v.trim().length > max) throw new Error(`${mpath}: ${key} must be 1 to ${max} characters`);
+    out[key] = v.trim();
+  }
+  if ('seriesOrder' in m) {
+    if (typeof m.seriesOrder !== 'number' || !Number.isFinite(m.seriesOrder)) throw new Error(`${mpath}: seriesOrder must be a number`);
+    out.seriesOrder = m.seriesOrder;
+  }
+  return out;
+}
+
 /** A book folder read and checked; throws with the reason it may not be published. */
 export function readBook(dir: string): LocalBook {
   if (!existsSync(dir) || !statSync(dir).isDirectory()) throw new Error(`${dir} is not a folder`);
   const editions: LocalEdition[] = [];
   let head: Manifest | null = null;
+  const fields: ShelfFields = {};
   for (const name of readdirSync(dir).sort()) {
     const edir = join(dir, name);
     if (!statSync(edir).isDirectory()) continue;
@@ -102,6 +137,9 @@ export function readBook(dir: string): LocalBook {
     if (typeof m.label !== 'string' || !m.label.trim() || m.label.length > 60) throw new Error(`${mpath}: label must be 1 to 60 characters`);
     if (!Array.isArray(m.pages) || m.pages.length < 2 || m.pages.length > 999) throw new Error(`${mpath}: pages must list 2 to 999 files`);
     if (head && (m.book !== head.book || m.title !== head.title || m.cloth !== head.cloth)) throw new Error(`${mpath}: book, title and cloth differ from ${head.edition}'s`);
+    const shelf = shelfFieldsOf(m, mpath);
+    if (SHELF_KEYS.some((k) => k in shelf && k in fields && shelf[k] !== fields[k])) throw new Error(`${mpath}: series, seriesOrder, kind and ages differ from another edition's`);
+    Object.assign(fields, shelf);
     if (editions.some((e) => e.id === m.edition)) throw new Error(`${mpath}: edition ${m.edition} appears twice`);
     head ??= m;
     const hash = createHash('sha256');
@@ -121,7 +159,7 @@ export function readBook(dir: string): LocalBook {
   if (!head) throw new Error(`${dir} has no edition folders`);
   if (editions.length > MAX_EDITIONS) throw new Error(`${dir}: at most ${MAX_EDITIONS} editions`);
   editions.sort((a, b) => a.rank - b.rank || a.id.localeCompare(b.id));
-  return { id: head.book, title: head.title.trim(), cloth: head.cloth.toLowerCase(), order: typeof head.order === 'number' ? head.order : 0, editions };
+  return { id: head.book, title: head.title.trim(), cloth: head.cloth.toLowerCase(), order: typeof head.order === 'number' ? head.order : 0, ...fields, editions };
 }
 
 // Firestore's REST values.
@@ -168,7 +206,18 @@ const editionValue = (e: StoredEdition, withId: boolean): Value =>
     source: str(e.source),
   });
 
-/** The book's fields to write: this run's editions, then any kept from before, the lead first. */
+const num = (n: number): Value => (Number.isInteger(n) ? { integerValue: String(n) } : { doubleValue: n });
+
+/** What an existing book keeps that this run does not write: its special days, and any shelf field its manifest leaves out. */
+export function keptFields(existing: Record<string, Value> | null): Record<string, Value> {
+  if (!existing) return {};
+  return Object.fromEntries((['days', ...SHELF_KEYS] as const).flatMap((k) => (existing[k] ? [[k, existing[k]!]] : [])));
+}
+
+/**
+ * The book's fields to write: this run's editions, then any kept from before, the lead first; the
+ * manifest's series, seriesOrder, kind and ages over those the book had.
+ */
 export function bookFields(book: LocalBook, order: number, editions: StoredEdition[], keep: Record<string, Value>): Record<string, Value> {
   return {
     ...keep,
@@ -177,6 +226,10 @@ export function bookFields(book: LocalBook, order: number, editions: StoredEditi
     order: { integerValue: String(order) },
     edition: editionValue(editions[0]!, false),
     editions: list(editions.map((e) => editionValue(e, true))),
+    ...(book.series !== undefined ? { series: str(book.series) } : {}),
+    ...(book.seriesOrder !== undefined ? { seriesOrder: num(book.seriesOrder) } : {}),
+    ...(book.kind !== undefined ? { kind: str(book.kind) } : {}),
+    ...(book.ages !== undefined ? { ages: str(book.ages) } : {}),
   };
 }
 
@@ -278,7 +331,7 @@ async function main() {
     }
     const editions = [...published, ...kept];
 
-    const keep: Record<string, Value> = fields?.days ? { days: fields.days } : {};
+    const keep = keptFields(fields);
     const doc = { fields: bookFields(book, order, editions, keep) };
     if (dryRun) {
       console.log(`${book.id}: would write "${book.title}" at order ${order}, editions ${editions.map((e) => e.id).join(', ')}${kept.length ? ` (kept: ${kept.map((e) => e.id).join(', ')})` : ''}`);

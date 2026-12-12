@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { APP_NAME } from '../config';
 import { connectDrive, driveStatus, type DriveStatus } from '../drive';
 import { cleanDays, MAX_DAYS, monthDay, NOTE_MAX, type SpecialDay } from '../eggs';
-import { bookIdFrom, deleteBook, EMAIL, listGrants, loadOwners, removeGrant, saveBook, saveGrant, saveOwners, type Book, type Grant } from '../library';
+import { bookIdFrom, cleanText, deleteBook, EMAIL, FIELD_MAX, listGrants, loadOwners, removeGrant, saveBook, saveGrant, saveOwners, type Book, type Grant } from '../library';
 import { pickPdfFromDrive, preloadPicker } from '../picker';
 import { publishPdf, readPdfInfo, type Progress } from '../publish';
 import { CLOTHS } from './color';
@@ -25,6 +25,44 @@ const STAGES: Record<Progress['stage'], string> = {
 const MONTHS = Array.from({ length: 12 }, (_, m) => new Date(2000, m, 1).toLocaleString(undefined, { month: 'long' }));
 const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 const two = (n: number) => String(n).padStart(2, '0');
+
+/** A book's shelf fields as the form holds them: text, empty for none. */
+interface ShelfForm {
+  series: string;
+  seriesOrder: string;
+  kind: string;
+  ages: string;
+}
+
+const shelfForm = (b: Book): ShelfForm => ({ series: b.series ?? '', seriesOrder: b.seriesOrder === undefined ? '' : String(b.seriesOrder), kind: b.kind ?? '', ages: b.ages ?? '' });
+
+/** The book with the form's shelf fields; an empty field clears it. */
+function withShelf(b: Book, f: ShelfForm): Book {
+  const { series: _s, seriesOrder: _o, kind: _k, ages: _a, ...rest } = b;
+  const order = f.seriesOrder.trim() === '' ? NaN : Number(f.seriesOrder);
+  const series = cleanText(f.series, FIELD_MAX.series);
+  const kind = cleanText(f.kind, FIELD_MAX.kind);
+  const ages = cleanText(f.ages, FIELD_MAX.ages);
+  return { ...rest, ...(series ? { series } : {}), ...(Number.isFinite(order) ? { seriesOrder: order } : {}), ...(kind ? { kind } : {}), ...(ages ? { ages } : {}) };
+}
+
+/** Where the book stands on a large shelf: its series and number in it, its kind, its ages (src/boxes.ts). */
+function ShelfPlace({ form, onChange }: { form: ShelfForm; onChange: (f: ShelfForm) => void }) {
+  return (
+    <fieldset className="shelf-place">
+      <legend>On a large shelf</legend>
+      <p className="muted">With more than 12 books, the shelf keeps each series in a box set, and books without one in a box for their kind. Leave a field empty for none.</p>
+      <div className="line">
+        <input className="field grow" aria-label="Series" placeholder="Series, such as The Lantern Fox" maxLength={FIELD_MAX.series} value={form.series} onChange={(e) => onChange({ ...form, series: e.target.value })} />
+        <input className="field number" aria-label="Number in the series" placeholder="No." type="number" step="any" inputMode="decimal" value={form.seriesOrder} onChange={(e) => onChange({ ...form, seriesOrder: e.target.value })} />
+      </div>
+      <div className="line">
+        <input className="field grow" aria-label="Kind" placeholder="Kind, such as Bedtime verse" maxLength={FIELD_MAX.kind} value={form.kind} onChange={(e) => onChange({ ...form, kind: e.target.value })} />
+        <input className="field ages" aria-label="Ages" placeholder="Ages, 4-7" maxLength={FIELD_MAX.ages} value={form.ages} onChange={(e) => onChange({ ...form, ages: e.target.value })} />
+      </div>
+    </fieldset>
+  );
+}
 
 /** A book's special days: on each, opening the book shows its note (src/eggs.ts). */
 function SpecialDays({ days, onChange }: { days: SpecialDay[]; onChange: (days: SpecialDay[]) => void }) {
@@ -100,6 +138,7 @@ function BookRow({ book, books, onChanged, onRemove, toast, drive, me }: { book:
   const [title, setTitle] = useState(book.title);
   const [cloth, setCloth] = useState(book.cloth);
   const [days, setDays] = useState<SpecialDay[]>(book.days ?? []);
+  const [shelfPlace, setShelfPlace] = useState(() => shelfForm(book));
   const [progress, setProgress] = useState<Progress | null>(null);
   const [picking, setPicking] = useState(false);
   // Each Drive pick gets a number; Cancel moves it on, so a pick that answers late is ignored.
@@ -158,6 +197,7 @@ function BookRow({ book, books, onChanged, onRemove, toast, drive, me }: { book:
               </button>
             ))}
           </div>
+          <ShelfPlace form={shelfPlace} onChange={setShelfPlace} />
           <SpecialDays days={days} onChange={setDays} />
           <div className="line">
             <button
@@ -165,7 +205,7 @@ function BookRow({ book, books, onChanged, onRemove, toast, drive, me }: { book:
               disabled={!title.trim()}
               onClick={async () => {
                 // A day left without a note is left out.
-                await saveBook({ ...book, title: title.trim(), cloth, days: cleanDays(days) });
+                await saveBook(withShelf({ ...book, title: title.trim(), cloth, days: cleanDays(days) }, shelfPlace));
                 setEditing(false);
                 onChanged();
               }}

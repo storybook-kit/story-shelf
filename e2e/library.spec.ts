@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { LIBRARY, seedLibrary } from './box-library';
 import { makeBook } from './make-book';
 
 // Invented people. The emulator's Firestore is reset by this file's first test.
@@ -292,4 +293,155 @@ test('a reader without a Google account signs in with a link sent to their email
   expect(await tablet.evaluate(() => Object.keys(localStorage).filter((k) => k.includes('link-email')))).toEqual([]);
   await shot(tablet, 'link-3-shelf');
   await tabletContext.close();
+});
+
+test('box sets: a small library stands on a plain shelf; a large one in boxes, with a tray, favourites and ages', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  // The phone project is a 412 px phone; the desktop one stands in for a 1024 px tablet here.
+  const size = info.project.name === 'phone' ? 'phone' : 'tablet';
+  if (size === 'tablet') await page.setViewportSize({ width: 1024, height: 1366 });
+  const boxShot = async (name: string) => {
+    mkdirSync(SHOTS, { recursive: true });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${SHOTS}/boxes-${size}-${name}.png`, fullPage: true, animations: 'disabled' });
+  };
+  const seed = { firestore: FIRESTORE, project: PROJECT, pages: 'http://127.0.0.1:8787' };
+
+  await signIn(page, OWNER, 'Olive Owner');
+  await expect(page.getByRole('button', { name: 'Open The Lighthouse Cat' })).toBeVisible();
+
+  // An owner sets a book's kind and ages in Manage, and clears them again.
+  const bookDoc = async (id: string) => ((await (await fetch(`${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/books/${id}`, { headers: { Authorization: 'Bearer owner' } })).json()) as { fields: Record<string, unknown> }).fields;
+  await page.getByRole('button', { name: 'Manage' }).click();
+  const row = page.locator('.row-card', { hasText: 'A Song for the Garden' });
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await row.getByLabel('Series', { exact: true }).fill('Garden Songs');
+  await row.getByLabel('Number in the series').fill('2');
+  await row.getByLabel('Kind').fill('Bedtime verse');
+  await row.getByLabel('Ages').fill('0-3');
+  await row.getByRole('button', { name: 'Save' }).click();
+  await expect(row.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect.poll(async () => (await bookDoc('a-song-for-the-garden')).series).toEqual({ stringValue: 'Garden Songs' });
+  expect(await bookDoc('a-song-for-the-garden')).toMatchObject({ seriesOrder: { integerValue: '2' }, kind: { stringValue: 'Bedtime verse' }, ages: { stringValue: '0-3' } });
+  await row.getByRole('button', { name: 'Edit' }).click();
+  await expect(row.getByLabel('Series', { exact: true })).toHaveValue('Garden Songs');
+  for (const field of ['Series', 'Number in the series', 'Kind', 'Ages']) await row.getByLabel(field, { exact: true }).fill('');
+  await row.getByRole('button', { name: 'Save' }).click();
+  await expect(row.getByRole('button', { name: 'Edit' })).toBeVisible();
+  await expect.poll(async () => Object.keys(await bookDoc('a-song-for-the-garden')).filter((k) => ['series', 'seriesOrder', 'kind', 'ages'].includes(k))).toEqual([]);
+  await page.getByRole('button', { name: 'Close' }).click();
+
+  // A small library: eight books on a plain shelf, a series between two bookends.
+  const small = LIBRARY.filter((b) => b.small);
+  await seedLibrary(page, small, { ...seed, firstOrder: 10 });
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Open Little Kettle Sings' })).toBeVisible();
+  await expect(page.locator('.bookend')).toHaveCount(2);
+  await expect(page.locator('.box')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'For ages' })).toHaveCount(0);
+  await boxShot('small');
+
+  // A large library: boxes, and only the face-out book's cover is fetched on load.
+  await seedLibrary(page, LIBRARY.filter((b) => !b.small), { ...seed, firstOrder: 20 });
+  const covers = new Set<string>();
+  page.on('request', (r) => {
+    const m = /:8787\/books\/([^/]+)\/pages\/0\b/.exec(r.url());
+    if (m) covers.add(m[1]!);
+  });
+  await page.reload();
+  const moss = page.getByRole('button', { name: 'Moss the Badger, 6 books' });
+  await expect(moss).toBeVisible();
+  await expect(page.locator('.spine')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Little Kettle, 3 books' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Bedtime verse, 5 books' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'More books, 4 books' })).toBeVisible();
+  await expect(page.locator('.shelf-count')).toHaveText('41 books in 10 boxes');
+  // No favourites yet: no favourites box.
+  await expect(page.locator('.box-favourites')).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  const faceOut = (await page.locator('.faceout').getAttribute('data-book-cover'))!;
+  expect([...covers]).toEqual([faceOut]);
+  await boxShot('large');
+
+  // Opening a box: its tray, in reading order and numbered; focus goes to the first cover.
+  await moss.click();
+  const tray = page.getByRole('region', { name: 'Moss the Badger' });
+  await expect(tray).toBeVisible();
+  await expect(moss).toHaveAttribute('aria-expanded', 'true');
+  await expect(tray.locator('.tray-number')).toHaveText(['1', '2', '3', '4', '5', '6']);
+  await expect(tray.getByRole('button', { name: /^Open / })).toHaveCount(6);
+  await expect(tray.getByRole('button', { name: 'Open Moss the Badger, book 1' })).toBeFocused();
+  const mossIds = LIBRARY.filter((b) => b.series === 'Moss the Badger').map((b) => b.id);
+  await expect.poll(() => [...covers].filter((id) => mossIds.includes(id)).length).toBeGreaterThan(1);
+  // Covers come only for the open box (and the face-out book).
+  expect([...covers].every((id) => id === faceOut || mossIds.includes(id))).toBe(true);
+  await page.waitForTimeout(600);
+  await boxShot('open');
+
+  // Escape puts the box back and gives it focus.
+  await page.keyboard.press('Escape');
+  await expect(tray).toHaveCount(0);
+  await expect(moss).toBeFocused();
+  await expect(moss).toHaveAttribute('aria-expanded', 'false');
+  // Enter opens it again from the keyboard; the close button puts it back too.
+  await page.keyboard.press('Enter');
+  await expect(tray).toBeVisible();
+  await tray.getByRole('button', { name: 'Put the box back' }).click();
+  await expect(tray).toHaveCount(0);
+  await expect(moss).toBeFocused();
+
+  // A book from the tray lifts off and opens on its cover, where a heart makes it a favourite.
+  await moss.click();
+  await tray.getByRole('button', { name: 'Open Moss and the Muddy Lane, book 2' }).click();
+  const reader = page.getByRole('dialog', { name: 'Moss and the Muddy Lane' });
+  await expect(reader).toBeVisible({ timeout: 10_000 });
+  await expect(reader.locator('.page-label')).toHaveText('Cover');
+  const heart = reader.getByRole('button', { name: 'Favourite' });
+  await expect(heart).toHaveAttribute('aria-pressed', 'false');
+  await heart.click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
+  // The heart is not the cover: the book stays closed.
+  await expect(reader.locator('.page-label')).toHaveText('Cover');
+  await page.waitForTimeout(500);
+  await shot(page, 'boxes-favourite');
+  await reader.getByRole('button', { name: 'Back to the shelf' }).click();
+  await expect(reader).toHaveCount(0, { timeout: 8000 });
+  await expect(page.locator('.lift-layer')).toHaveCount(0, { timeout: 5000 });
+  const favourites = page.getByRole('button', { name: 'Favourites, 1 book' });
+  await expect(favourites).toBeVisible();
+  await expect(page.locator('.faceout')).toHaveAttribute('data-book-cover', 'moss-and-the-muddy-lane');
+  await expect(page.locator('.faceout .label')).toHaveText('reading now');
+  // Per device: still there after a reload.
+  await page.reload();
+  await expect(favourites).toBeVisible();
+  await boxShot('favourites');
+
+  // The age chips filter the boxes.
+  const ages = page.getByRole('group', { name: 'For ages' });
+  await expect(ages.getByRole('button')).toHaveText(['All', '0-3', '2-5', '4-7']);
+  await expect(ages.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+  await ages.getByRole('button', { name: '0-3' }).click();
+  await expect(ages.getByRole('button', { name: '0-3' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Little Kettle, 3 books' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Counting, 4 books' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Moss the Badger/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^More books/ })).toHaveCount(0);
+  // The favourite is for 4 to 7: its box empties and goes.
+  await expect(page.locator('.box-favourites')).toHaveCount(0);
+  await expect(page.locator('.shelf-count')).toHaveText('12 books in 3 boxes');
+  await boxShot('ages');
+  await ages.getByRole('button', { name: '4-7' }).click();
+  await expect(page.getByRole('button', { name: 'Moss the Badger, 6 books' })).toBeVisible();
+  await expect(favourites).toBeVisible();
+  await ages.getByRole('button', { name: 'All' }).click();
+
+  // Out of Favourites again: the box goes when it is empty.
+  await favourites.click();
+  await page.getByRole('region', { name: 'Favourites' }).getByRole('button', { name: 'Open Moss and the Muddy Lane' }).click();
+  await expect(reader).toBeVisible({ timeout: 10_000 });
+  await reader.getByRole('button', { name: 'Favourite' }).click();
+  await expect(reader.getByRole('button', { name: 'Favourite' })).toHaveAttribute('aria-pressed', 'false');
+  await reader.getByRole('button', { name: 'Back to the shelf' }).click();
+  await expect(reader).toHaveCount(0, { timeout: 8000 });
+  await expect(page.locator('.box-favourites')).toHaveCount(0);
 });
