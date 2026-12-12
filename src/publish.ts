@@ -123,8 +123,10 @@ export async function publishPdf(book: Book, file: File, onProgress: (p: Progres
   }
 
   onProgress({ stage: 'saving', done: pdfPages, total: pdfPages });
-  const previous = book.edition?.files ?? [];
-  const next: Book = { ...book, edition: { version, files, published: new Date(), source: file.name.slice(0, 200) } };
+  // A PDF makes the book one edition again: every art edition's pages go to the bin with the old one.
+  const previous = [...new Set([...(book.edition?.files ?? []), ...(book.editions ?? []).flatMap((a) => a.edition.files)])];
+  const { editions: _replaced, ...rest } = book;
+  const next: Book = { ...rest, edition: { version, files, published: new Date(), source: file.name.slice(0, 200) } };
   await saveBook(next);
   await trash(previous);
   onProgress({ stage: 'done', done: pdfPages, total: pdfPages });

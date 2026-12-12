@@ -37,11 +37,11 @@ export function bookPageUrl(book: Book, n: number): Promise<string> {
   const e = book.edition;
   if (!e) return Promise.reject(new PageError('not-found'));
   if (e.direct) return e.files[n] ? Promise.resolve(e.files[n]) : Promise.reject(new PageError('not-found'));
-  return pageUrl(book.id, e.version, n);
+  return pageUrl(book.id, e.version, n, e.art);
 }
 
-/** An object URL for page `n` of the book's `version`. */
-export function pageUrl(bookId: string, version: string, n: number): Promise<string> {
+/** An object URL for page `n` of the book's `version`; `art` names one of the book's art editions. */
+export function pageUrl(bookId: string, version: string, n: number, art?: string): Promise<string> {
   const key = `${bookId}/${version}/${n}`;
   const hit = urls.get(key);
   if (hit) {
@@ -49,7 +49,7 @@ export function pageUrl(bookId: string, version: string, n: number): Promise<str
     urls.set(key, hit);
     return hit;
   }
-  const p = workerFetch(`/books/${bookId}/pages/${n}?v=${encodeURIComponent(version)}`)
+  const p = workerFetch(`/books/${bookId}/pages/${n}?v=${encodeURIComponent(version)}${art ? `&e=${encodeURIComponent(art)}` : ''}`)
     .then((r) => r.blob())
     .then((b) => URL.createObjectURL(b));
   p.catch(() => urls.delete(key));

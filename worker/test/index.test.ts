@@ -3,6 +3,7 @@ import type { Env, Fetch } from '../src/env';
 import { forgetAccessTokens } from '../src/google';
 import { forgetDecisions, handle } from '../src/index';
 import { seal } from '../src/seal';
+import { sha256 } from '../src/b64';
 
 const SEAL_KEY = btoa('worker-test seal key, not a secret!!');
 const ORIGIN = 'https://shelf.example.test';
@@ -23,6 +24,8 @@ class MemoryKV {
   }
 }
 
+const PUBLISH_KEY = 'invented-publish-key-for-tests';
+
 function makeEnv(kv = new MemoryKV()): Env {
   return {
     FIREBASE_PROJECT_ID: 'demo-test',
@@ -31,6 +34,7 @@ function makeEnv(kv = new MemoryKV()): Env {
     SEAL_KEY,
     APP_ORIGINS: `${ORIGIN} http://localhost:4180`,
     STORE: kv as unknown as KVNamespace,
+    PUBLISH_KEY_SHA256: '',
   };
 }
 
@@ -40,8 +44,8 @@ const TOKENS: Record<string, { owner: boolean; books: string[] }> = {
   'tok-reader': { owner: false, books: ['harbour'] },
   'tok-stranger': { owner: false, books: [] },
 };
-const BOOKS: Record<string, { files: string[] }> = {
-  garden: { files: ['fileGardenCover01', 'fileGardenPage02'] },
+const BOOKS: Record<string, { files: string[]; art?: Record<string, string[]> }> = {
+  garden: { files: ['fileGardenCover01', 'fileGardenPage02'], art: { chalk: ['fileGardenChalk01'] } },
   harbour: { files: ['fileHarbourCover1', 'fileHarbourPage02'] },
 };
 
@@ -68,6 +72,17 @@ function fakeGoogle() {
         fields: {
           title: { stringValue: book },
           edition: { mapValue: { fields: { version: { stringValue: 'e1' }, files: { arrayValue: { values: b.files.map((f) => ({ stringValue: f })) } } } } },
+          ...(b.art
+            ? {
+                editions: {
+                  arrayValue: {
+                    values: Object.entries(b.art).map(([id, files]) => ({
+                      mapValue: { fields: { id: { stringValue: id }, version: { stringValue: `v-${id}` }, files: { arrayValue: { values: files.map((f) => ({ stringValue: f })) } } } },
+                    })),
+                  },
+                },
+              }
+            : {}),
         },
       });
     }
@@ -233,6 +248,67 @@ describe('owner routes', () => {
     expect(await res.json()).toEqual({ trashed: 1 });
     const patch = g.calls.find((c) => c.init?.method === 'PATCH')!;
     expect(String(patch.init!.body)).toBe('{"trashed":true}');
+  });
+});
+
+describe('art editions', () => {
+  test('a reader gets a page of a named art edition', async () => {
+    const env = makeEnv();
+    await connected(env);
+    const g = fakeGoogle();
+    const res = await handle(req('/books/garden/pages/0?e=chalk', 'tok-owner'), env, g.fetchImpl);
+    expect(res.status).toBe(200);
+    expect(g.calls.some((c) => c.url.includes('fileGardenChalk01'))).toBe(true);
+  });
+
+  test('an unknown art edition is 404, and a refused book is 404 whatever the edition', async () => {
+    const env = makeEnv();
+    await connected(env);
+    expect((await handle(req('/books/garden/pages/0?e=nope', 'tok-owner'), env, fakeGoogle().fetchImpl)).status).toBe(404);
+    const g = fakeGoogle();
+    expect((await handle(req('/books/garden/pages/0?e=chalk', 'tok-reader'), env, g.fetchImpl)).status).toBe(404);
+    expect(g.calls.some((c) => c.url.includes('googleapis.com/drive'))).toBe(false);
+  });
+});
+
+describe('publish routes', () => {
+  const withKey = async () => {
+    const env = makeEnv();
+    env.PUBLISH_KEY_SHA256 = await sha256(PUBLISH_KEY);
+    await connected(env);
+    return env;
+  };
+  const put = (token: string) => req('/publish/books/garden/pages/0?edition=p1', token, { method: 'PUT', body: new Uint8Array([7]), headers: { 'Content-Type': 'image/webp' } });
+
+  test('the publish key uploads a page and trashes files', async () => {
+    const env = await withKey();
+    const g = fakeGoogle();
+    const res = await handle(put(PUBLISH_KEY), env, g.fetchImpl);
+    expect(await res.json()).toEqual({ id: 'newPageFile0001' });
+    const trash = await handle(req('/publish/trash', PUBLISH_KEY, { method: 'POST', body: JSON.stringify({ files: ['fileGardenCover01'] }) }), env, g.fetchImpl);
+    expect(await trash.json()).toEqual({ trashed: 1 });
+    // Firestore is never asked: the key is not a reader.
+    expect(g.calls.some((c) => c.url.includes('documents/'))).toBe(false);
+  });
+
+  test('a wrong key is refused before Drive is asked', async () => {
+    const env = await withKey();
+    const g = fakeGoogle();
+    expect((await handle(put('not-the-key'), env, g.fetchImpl)).status).toBe(403);
+    expect((await handle(put('tok-owner'), env, g.fetchImpl)).status).toBe(403);
+    expect(g.calls.length).toBe(0);
+  });
+
+  test('without a publish key set, the routes do not exist', async () => {
+    const env = makeEnv();
+    await connected(env);
+    expect((await handle(put(PUBLISH_KEY), env, fakeGoogle().fetchImpl)).status).toBe(404);
+    expect((await handle(put(''), env, fakeGoogle().fetchImpl)).status).toBe(404);
+  });
+
+  test('the publish key reads no page', async () => {
+    const env = await withKey();
+    expect((await handle(req('/books/garden/pages/0', PUBLISH_KEY), env, fakeGoogle().fetchImpl)).status).toBe(401);
   });
 });
 

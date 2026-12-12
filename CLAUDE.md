@@ -24,7 +24,9 @@ it works; these are the rules for changing it.
   bookplate moves focus to its Close button and gives it back to the book when it closes).
 - Access is enforced server-side. A change that hides something in the UI also needs the rule or
   Worker check that refuses it, with a test in `rules-test/` or `worker/test/`.
-- Nothing may need a paid plan. Secrets live only in the Worker (`wrangler secret put`).
+- Nothing may need a paid plan. Secrets live only in the Worker (`wrangler secret put`). The one
+  key held outside it is the publish key (README "Publishing from page images"): a file on the
+  machine that publishes, of which the Worker keeps only the SHA-256.
 
 ## Checks before a PR
 
