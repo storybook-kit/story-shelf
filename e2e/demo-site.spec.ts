@@ -1,6 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
+// The six sample books left the demo on 2026-12-12; demo/ is empty until the free sampler book
+// arrives. These tests open named sample books, so they wait for the sampler and are rewritten for it.
+test.skip(true, 'demo/ holds no books until the free sampler book arrives');
+
 // The demo-only site (scripts/demo-site.ts) as a static host serves it under /story-shelf/: the
 // sample library alone. It asks nothing of any other address: no Firebase, no page Worker.
 const SITE = 'http://127.0.0.1:4190';

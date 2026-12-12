@@ -9,8 +9,9 @@ owner's Google Drive and reach a reader only through the page Worker, after sign
 per-book check. Each deployment keeps its own settings (`deploy.config.json`) outside this
 repository. The demo's sample books in `demo/` are invented and public by design.
 
-**Try it:** https://storybook-kit.github.io/story-shelf/ is the demo-only site, with sample books
-and no sign-in.
+**Try it:** https://storybook-kit.github.io/story-shelf/ is the demo-only site, with no sign-in. Its
+shelf is empty for now: the first sample books were withdrawn, and a free sampler book takes their
+place when it is ready.
 
 ## How access works
 
@@ -103,6 +104,10 @@ grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish rout
   can give a book special days in Manage, which show a note on the book's cover on those days.
 
 ## The demo
+
+`demo/` holds no books at the moment. The first sample books were withdrawn, and a free sampler book
+replaces them when it is ready. Until then the two demo browser tests (`e2e/demo.spec.ts`,
+`e2e/demo-site.spec.ts`) are skipped, since they open named sample books.
 
 **Look around with sample books** on the sign-in page (or `/sample`) opens a sample library
 without signing in. It holds invented books only, made for the demo, and shows the whole app:

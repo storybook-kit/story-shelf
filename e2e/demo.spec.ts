@@ -2,6 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { makeBook } from './make-book';
 
+// The six sample books left the demo on 2026-12-12; demo/ is empty until the free sampler book
+// arrives. These tests open named sample books, so they wait for the sampler and are rewritten for it.
+test.skip(true, 'demo/ holds no books until the free sampler book arrives');
+
 // The sample library: invented books from demo/ (scripts/dev-samples.ts here), open to anyone without signing in.
 const FIRESTORE = `http://${process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'}`;
 const PROJECT = 'demo-storybooks';
