@@ -16,6 +16,9 @@
  * its place, its special days and any edition this run does not name. Owners see every book; no
  * reader is given one: an owner does that in Manage.
  *
+ * Exit codes: 0 done; 1 a remote failure, or the book changed during the run (run again); 2 the
+ * command or a folder is wrong. A failed run moves the pages it uploaded to the bin.
+ *
  * Two credentials, neither printed: the publish key (worker-secrets.ts publish-key) for the Worker,
  * and your gcloud sign-in for Firestore, as with admin.ts (it needs Firestore access on the project
  * and bypasses the rules, so this script checks the book's shape itself).
@@ -37,9 +40,16 @@ const UPLOADS_AT_ONCE = 3;
 /** Manifest keys this script reads or allows; `version` and `size`/`bytes` are informational. */
 const KEYS = new Set(['format', 'book', 'title', 'cloth', 'order', 'edition', 'label', 'rank', 'pages', 'size', 'bytes', 'version']);
 
+/** Exit 2: the command or a book folder is wrong; nothing was changed. */
 function fail(msg: string): never {
   console.error(`publish: ${msg}`);
   process.exit(2);
+}
+
+/** Exit 1: Firestore, the Worker or Drive failed, or the book changed meanwhile; running again may work. */
+function failRun(msg: string): never {
+  console.error(`publish: ${msg}`);
+  process.exit(1);
 }
 
 interface Manifest {
@@ -190,12 +200,12 @@ async function main() {
 
   const project = config.firebaseProjectId;
   const token = Bun.spawnSync(['gcloud', 'auth', 'print-access-token']).stdout.toString().trim();
-  if (!token) fail('gcloud gave no access token: run `gcloud auth login` first');
+  if (!token) failRun('gcloud gave no access token: run `gcloud auth login` first');
   const fsHeaders = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'x-goog-user-project': project };
   const docs = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`;
 
   const shelf = await fetch(`${docs}/books?pageSize=300&mask.fieldPaths=order`, { headers: fsHeaders });
-  if (!shelf.ok) fail(`Firestore said ${shelf.status} listing the books: ${(await shelf.text()).slice(0, 200)}`);
+  if (!shelf.ok) failRun(`Firestore said ${shelf.status} listing the books: ${(await shelf.text()).slice(0, 200)}`);
   const listed = ((await shelf.json()) as { documents?: { fields?: { order?: Value } }[]; nextPageToken?: string });
   if (listed.nextPageToken) fail('more than 300 books: paging is not written yet');
   let last = Math.max(0, ...(listed.documents ?? []).map((d) => {
@@ -209,14 +219,21 @@ async function main() {
 
   for (const book of books) {
     const res = await fetch(`${docs}/books/${book.id}`, { headers: fsHeaders });
-    if (!res.ok && res.status !== 404) fail(`Firestore said ${res.status} reading ${book.id}`);
-    const fields = res.ok ? (((await res.json()) as { fields?: Record<string, Value> }).fields ?? {}) : null;
+    if (!res.ok && res.status !== 404) failRun(`Firestore said ${res.status} reading ${book.id}`);
+    const got = res.ok ? ((await res.json()) as { fields?: Record<string, Value>; updateTime?: string }) : null;
+    const fields = got ? (got.fields ?? {}) : null;
+    // The write below succeeds only if nobody changed the book meanwhile (an owner in Manage).
+    const precondition = got?.updateTime ? `currentDocument.updateTime=${encodeURIComponent(got.updateTime)}` : 'currentDocument.exists=false';
     const before = readEditions(fields?.editions);
-    // A book published from a PDF has one edition and no `editions`; it is replaced as a whole.
-    const single = fields && !fields.editions && fields.edition && 'mapValue' in fields.edition ? readEditions(list([map({ ...fields.edition.mapValue.fields, id: str('pdf'), label: str('pdf') })])) : [];
+    // A book published from a PDF has one edition and no `editions`; its pages are the owner's and stay.
+    const fromPdf = !!(fields && !fields.editions && fields.edition && 'mapValue' in fields.edition);
     const order = fields?.order && 'integerValue' in fields.order ? Number(fields.order.integerValue) : fields?.order && 'doubleValue' in fields.order ? fields.order.doubleValue : ++last;
 
+    const kept = before.filter((b) => !book.editions.some((e) => e.id === b.id));
+    if (book.editions.length + kept.length > MAX_EDITIONS) fail(`${book.id}: ${book.editions.length} editions here and ${kept.length} more on the shelf (${kept.map((k) => k.id).join(', ')}) make more than ${MAX_EDITIONS}`);
     const published: StoredEdition[] = [];
+    /** Pages this run uploaded, binned if the run fails. */
+    const fresh: string[] = [];
     let uploaded = 0;
     for (const e of book.editions) {
       const had = before.find((b) => b.id === e.id);
@@ -240,6 +257,7 @@ async function main() {
               const r = await worker(`/publish/books/${book.id}/pages/${next.n}?edition=${e.version}`, { method: 'PUT', headers: { 'Content-Type': next.type }, body }).catch(() => null);
               if (r?.ok) {
                 files[next.n] = ((await r.json()) as { id: string }).id;
+                fresh.push(files[next.n]!);
                 uploaded++;
                 break;
               }
@@ -253,12 +271,11 @@ async function main() {
         }),
       );
       if (failures.length) {
-        await trash(worker, files.filter(Boolean));
-        fail(`${book.id}/${e.id}: ${failures.length} pages failed (${failures[0]}); its uploaded pages went to the bin`);
+        await trash(worker, fresh);
+        failRun(`${book.id}/${e.id}: ${failures.length} pages failed (${failures[0]}); this run's ${fresh.length} uploaded pages went to the bin`);
       }
       published.push({ id: e.id, label: e.label, version: e.version, files, published: new Date().toISOString(), source: `publish:${e.id}` });
     }
-    const kept = before.filter((b) => !book.editions.some((e) => e.id === b.id));
     const editions = [...published, ...kept];
 
     const keep: Record<string, Value> = fields?.days ? { days: fields.days } : {};
@@ -267,15 +284,17 @@ async function main() {
       console.log(`${book.id}: would write "${book.title}" at order ${order}, editions ${editions.map((e) => e.id).join(', ')}${kept.length ? ` (kept: ${kept.map((e) => e.id).join(', ')})` : ''}`);
       continue;
     }
-    const w = await fetch(`${docs}/books/${book.id}`, { method: 'PATCH', headers: fsHeaders, body: JSON.stringify(doc) });
+    const w = await fetch(`${docs}/books/${book.id}?${precondition}`, { method: 'PATCH', headers: fsHeaders, body: JSON.stringify(doc) });
     if (!w.ok) {
-      await trash(worker, published.filter((p) => !before.some((b) => b.version === p.version)).flatMap((p) => p.files));
-      fail(`Firestore said ${w.status} writing ${book.id}: ${(await w.text()).slice(0, 200)}; this run's pages went to the bin`);
+      await trash(worker, fresh);
+      const meanwhile = w.status === 400 || w.status === 409 || w.status === 412;
+      failRun(`${meanwhile ? `${book.id} changed during this run (or Firestore refused it): run again` : `Firestore said ${w.status} writing ${book.id}`}: ${(await w.text()).slice(0, 200)}; this run's pages went to the bin`);
     }
     const live = new Set(editions.flatMap((e) => e.files));
-    const replaced = [...before, ...single].flatMap((b) => b.files).filter((f) => !live.has(f));
+    const replaced = before.flatMap((b) => b.files).filter((f) => !live.has(f));
     await trash(worker, replaced);
     console.log(`${book.id}: "${book.title}", ${editions.length} editions, ${uploaded} pages uploaded, ${replaced.length} replaced pages to the bin`);
+    if (fromPdf) console.log(`${book.id}: the pages it had from a PDF stay in Drive; an owner can remove them`);
   }
 }
 

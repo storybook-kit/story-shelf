@@ -66,7 +66,7 @@ on the deployment's own machine:
 
 ```sh
 bun scripts/worker-secrets.ts publish-key --config deploy.config.json     # once
-bun scripts/publish.ts --config deploy.config.json [--dry-run] <book folder> [more]
+bun scripts/publish.ts --config deploy.config.json [--dry-run] [--key-file <path>] <book folder> [more]
 ```
 
 A book folder holds one folder per art edition in the sample bundles' layout (`manifest.json`
@@ -76,12 +76,18 @@ only the editions whose pages changed, writes `books/{id}` (a new book stands af
 last; an existing one keeps its place and special days), and moves replaced pages to Drive's bin.
 Owners see the book at once; no reader is given it: an owner does that in **Manage**.
 
+The write to `books/{id}` succeeds only if nobody changed the book during the run; a book may have
+at most eight editions, counting those already on the shelf. Exit 0 is done, 1 a remote failure
+or a book changed meanwhile (run again), 2 a wrong command or folder; a failed run moves the pages
+it uploaded to the bin. Pages a book had from a PDF stay in Drive when its art editions replace it.
+
 Two credentials, neither printed or stored in the repository: the **publish key**, whose file
-(`~/.config/story-shelf/<worker>.publish-key`, readable by its owner only) stays on the machine
-that publishes while the Worker keeps only its SHA-256; and the publisher's own gcloud sign-in for
-Firestore, as `admin.ts` uses. The key can only upload page files to the owner's Drive and move
-them to the bin: it reads no page and changes no book, grant or owner. Without
-`PUBLISH_KEY_SHA256` set, the Worker has no publish routes.
+(`~/.config/story-shelf/<worker>.publish-key`, or under `$STORY_SHELF_KEYS`, or `--key-file`;
+readable by its owner only) stays on the machine that publishes while the Worker keeps only its
+SHA-256 (`PUBLISH_KEY_SHA256`); and the publisher's own gcloud sign-in for Firestore, as `admin.ts`
+uses. The key uploads pages named for a published edition's version and moves only pages so named
+to the bin, never an owner's PDF pages or any other file; it reads no page and changes no book,
+grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish routes.
 
 ## Reading
 
@@ -259,7 +265,8 @@ One time, by the owner:
    secret from Firebase Auth with your gcloud sign-in and pipes it to `wrangler secret put`,
    unprinted) and `bun scripts/worker-secrets.ts seal-key --config <path>`. It refuses to replace a
    key already set; with `--replace` it does, and the stored Drive connection must then be
-   connected again in Manage.
+   connected again in Manage. Optional, only for publishing from page images:
+   `bun scripts/worker-secrets.ts publish-key --config <path>` (see "Publishing from page images").
 6. **First owner**: `bun scripts/admin.ts owners <project-id> <your email>`. Further owners and
    readers are added in the app.
 

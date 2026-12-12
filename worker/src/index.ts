@@ -1,5 +1,5 @@
 import { sha256 } from './b64';
-import { bookFolder, downloadPage, forgetFolders, trashFile, uploadPage } from './drive';
+import { bookFolder, downloadPage, fileName, forgetFolders, trashFile, uploadPage } from './drive';
 import { HttpError, type Env, type Fetch } from './env';
 import { readDoc } from './firestore';
 import { accessToken, exchangeCode, type DriveGrant } from './google';
@@ -79,9 +79,14 @@ async function readableBook(env: Env, token: string, bookId: string, fetchImpl: 
 
 /**
  * The publish script's key. The Worker keeps only its SHA-256 (base64url) as a secret; without
- * that secret the publish routes answer 404. The key uploads and trashes page files only: it reads
- * no page and changes no book, grant or owner (the script writes the book with its own sign-in).
+ * that secret the publish routes answer 404. The key uploads page files named for a published
+ * edition's version (`p` and 16 hex digits, PUBLISHED) and moves only files so named to the bin:
+ * never a page an owner published from a PDF, nor any other file. It reads no page and changes no
+ * book, grant or owner (the script writes the book with its own sign-in).
  */
+const PUBLISHED_VERSION = /^p[0-9a-f]{16}$/;
+const PUBLISHED = /^p[0-9a-f]{16}-\d{3}\.(webp|png|jpg)$/;
+
 async function requirePublisher(env: Env, request: Request): Promise<void> {
   if (!env.PUBLISH_KEY_SHA256) throw new HttpError(404, 'not-found');
   const given = await sha256(bearer(request));
@@ -167,11 +172,11 @@ async function driveStatus(env: Env, request: Request, fetchImpl: Fetch): Promis
   return json(grant ? { connected: true, account: grant.account } : { connected: false });
 }
 
-async function receivePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch): Promise<Response> {
+async function receivePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch, published = false): Promise<Response> {
   const type = (request.headers.get('Content-Type') ?? '').split(';')[0]!.trim();
   if (!PAGE_TYPES.has(type)) throw new HttpError(415, 'page-type');
   const edition = new URL(request.url).searchParams.get('edition') ?? '';
-  if (!/^[A-Za-z0-9-]{1,40}$/.test(edition)) throw new HttpError(400, 'edition');
+  if (!/^[A-Za-z0-9-]{1,40}$/.test(edition) || (published && !PUBLISHED_VERSION.test(edition))) throw new HttpError(400, 'edition');
   const body = await request.arrayBuffer();
   if (body.byteLength === 0 || body.byteLength > MAX_PAGE_BYTES) throw new HttpError(413, 'page-size');
   const token = await driveToken(env, fetchImpl);
@@ -181,10 +186,11 @@ async function receivePage(env: Env, request: Request, bookId: string, n: number
   return json({ id });
 }
 
-async function trashPages(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
+async function trashPages(env: Env, request: Request, fetchImpl: Fetch, published = false): Promise<Response> {
   const { files } = (await request.json().catch(() => ({}))) as { files?: unknown };
   if (!Array.isArray(files) || files.length > 400 || !files.every((f) => typeof f === 'string' && /^[A-Za-z0-9_-]{10,100}$/.test(f))) throw new HttpError(400, 'files');
   const token = await driveToken(env, fetchImpl);
+  if (published) for (const f of files as string[]) if (!PUBLISHED.test(await fileName(env, token, f, fetchImpl))) throw new HttpError(403, 'not-published');
   for (const f of files as string[]) await trashFile(env, token, f, fetchImpl);
   return json({ trashed: files.length });
 }
@@ -203,7 +209,7 @@ export async function handle(request: Request, env: Env, fetchImpl: Fetch = (u, 
       else if (writer && request.method === 'PUT') {
         if (writer === 'owner') await requireOwner(env, bearer(request), fetchImpl);
         else await requirePublisher(env, request);
-        res = await receivePage(env, request, bookId!, Number(n), fetchImpl);
+        res = await receivePage(env, request, bookId!, Number(n), fetchImpl, writer === 'publish');
       } else throw new HttpError(405, 'method');
     } else if (pathname === '/owner/drive' && request.method === 'GET') res = await driveStatus(env, request, fetchImpl);
     else if (pathname === '/owner/drive' && request.method === 'POST') res = await connectDrive(env, request, fetchImpl);
@@ -212,7 +218,7 @@ export async function handle(request: Request, env: Env, fetchImpl: Fetch = (u, 
       res = await trashPages(env, request, fetchImpl);
     } else if (pathname === '/publish/trash' && request.method === 'POST') {
       await requirePublisher(env, request);
-      res = await trashPages(env, request, fetchImpl);
+      res = await trashPages(env, request, fetchImpl, true);
     }
     else throw new HttpError(404, 'not-found');
   } catch (e) {

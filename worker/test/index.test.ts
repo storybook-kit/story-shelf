@@ -103,6 +103,7 @@ function fakeGoogle() {
     if (url.includes('/drive/v3/files?fields=id')) return Response.json({ id: `folder${calls.length}` });
     if (url.includes('/upload/drive/v3/files')) return Response.json({ id: 'newPageFile0001' });
     if (/\/drive\/v3\/files\/[^?]+$/.test(url) && init?.method === 'PATCH') return Response.json({});
+    if (url.includes('/drive/v3/files/') && url.endsWith('fields=name')) return Response.json({ name: url.includes('filePublished') ? 'p0123456789abcdef-000.webp' : 'e1-000.webp' });
     return new Response('unexpected', { status: 500 });
   };
   return { calls, fetchImpl };
@@ -278,17 +279,26 @@ describe('publish routes', () => {
     await connected(env);
     return env;
   };
-  const put = (token: string) => req('/publish/books/garden/pages/0?edition=p1', token, { method: 'PUT', body: new Uint8Array([7]), headers: { 'Content-Type': 'image/webp' } });
+  const put = (token: string, edition = 'p0123456789abcdef') => req(`/publish/books/garden/pages/0?edition=${edition}`, token, { method: 'PUT', body: new Uint8Array([7]), headers: { 'Content-Type': 'image/webp' } });
 
   test('the publish key uploads a page and trashes files', async () => {
     const env = await withKey();
     const g = fakeGoogle();
     const res = await handle(put(PUBLISH_KEY), env, g.fetchImpl);
     expect(await res.json()).toEqual({ id: 'newPageFile0001' });
-    const trash = await handle(req('/publish/trash', PUBLISH_KEY, { method: 'POST', body: JSON.stringify({ files: ['fileGardenCover01'] }) }), env, g.fetchImpl);
+    const trash = await handle(req('/publish/trash', PUBLISH_KEY, { method: 'POST', body: JSON.stringify({ files: ['filePublished01'] }) }), env, g.fetchImpl);
     expect(await trash.json()).toEqual({ trashed: 1 });
     // Firestore is never asked: the key is not a reader.
     expect(g.calls.some((c) => c.url.includes('documents/'))).toBe(false);
+  });
+
+  test('the key uploads only under a published version, and trashes only pages so named', async () => {
+    const env = await withKey();
+    expect((await handle(put(PUBLISH_KEY, 'e1'), env, fakeGoogle().fetchImpl)).status).toBe(400);
+    const g = fakeGoogle();
+    const res = await handle(req('/publish/trash', PUBLISH_KEY, { method: 'POST', body: JSON.stringify({ files: ['filePublished01', 'fileGardenCover01'] }) }), env, g.fetchImpl);
+    expect(res.status).toBe(403);
+    expect(g.calls.some((c) => c.init?.method === 'PATCH')).toBe(false);
   });
 
   test('a wrong key is refused before Drive is asked', async () => {

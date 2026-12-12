@@ -95,3 +95,9 @@ export async function trashFile(env: Env, token: string, fileId: string, fetchIm
     if (!(e instanceof HttpError && e.status === 404)) throw e;
   }
 }
+
+/** A file's name, for checking what it is before changing it. */
+export async function fileName(env: Env, token: string, fileId: string, fetchImpl: Fetch): Promise<string> {
+  const res = await call(fetchImpl, `${api(env)}/drive/v3/files/${encodeURIComponent(fileId)}?fields=name`, { headers: { Authorization: `Bearer ${token}` } });
+  return String(((await res.json()) as { name?: unknown }).name ?? '');
+}
