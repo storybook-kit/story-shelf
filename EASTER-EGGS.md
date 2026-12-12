@@ -14,7 +14,7 @@ What has been found is kept on the device (`storyshelf:eggs`), never on a server
 | The books hop | Tap a shelf board four times quickly, or type ↑ ↑ ↓ ↓ ← → ← → B A on a keyboard while the shelf is showing. Every book hops, one after another. | Drum on a shelf board, or try an old code on a keyboard. |
 | A closer look | In a book, press and hold a picture for about half a second. A magnifying glass follows the finger or mouse; letting go turns no page. | Press and hold a picture. |
 | Past the end | On the back cover, try to turn one more page (Next is greyed out, so swipe, tap the right side, or press →). A bookworm peeks out. | Keep turning after the back cover. |
-| Fireflies | Rest on a dark, night-time page for a few seconds without turning. Fireflies drift over it. The page counts as night when its average brightness is under 30%. A book of your own with a night scene shows them, and so does any sample book with a night-time page. | Linger on a page where it is night. |
+| Fireflies | Rest on a dark, night-time page for a few seconds without turning. Fireflies drift over it. The page counts as night when its average brightness is under 30%. A book of your own with a night scene shows them. | Linger on a page where it is night. |
 | The bookplate | While reading, tap the book's title (top centre) three times quickly. An "Ex libris" card shows how many times the book was opened on this device, since when, and the page lingered on longest. Escape or Close puts it away. | Knock three times on a book's title while reading it. |
 | A special day | Open a book on one of its special days. A note shows under the title while the book is on its cover, with one fall of paper confetti. | Some books know what day it is. |
 

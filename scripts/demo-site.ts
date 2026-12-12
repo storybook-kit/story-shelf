@@ -12,10 +12,11 @@
  */
 import { cpSync, rmSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
+import { demoDir } from './demo-dir';
 
 const ROOT = resolve(import.meta.dir, '..');
 /** demo/, or the folder STORY_SHELF_DEMO_DIR names (the browser tests' fixture). */
-const DEMO = process.env.STORY_SHELF_DEMO_DIR ? resolve(process.env.STORY_SHELF_DEMO_DIR) : resolve(ROOT, 'demo');
+const DEMO = demoDir();
 
 function fail(msg: string): never {
   console.error(`demo-site: ${msg}`);

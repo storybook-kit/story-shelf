@@ -6,11 +6,12 @@
  *   bun scripts/dev-samples.ts            (port 8788)
  */
 import { existsSync, statSync } from 'node:fs';
-import { join, normalize, resolve } from 'node:path';
+import { join, normalize } from 'node:path';
+import { demoDir } from './demo-dir';
 
 const PORT = Number(process.env.SAMPLES_PORT ?? 8788);
 /** demo/, or the folder STORY_SHELF_DEMO_DIR names (the browser tests' fixture). */
-const ROOT = process.env.STORY_SHELF_DEMO_DIR ? resolve(process.env.STORY_SHELF_DEMO_DIR) : resolve(import.meta.dir, '..', 'demo');
+const ROOT = demoDir();
 const HEADERS = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' };
 
 Bun.serve({
