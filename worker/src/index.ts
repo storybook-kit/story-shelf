@@ -17,8 +17,10 @@ import { seal, unseal } from './seal';
  *   PUT  /owner/books/:book/pages/:n upload a page image to the book's Drive folder; answers {id}
  *   POST /owner/trash {files}        move page files of a replaced edition to Drive's bin
  *   PUT  /publish/books/:book/pages/:n, POST /publish/trash
- *                                    the same two, for the deployment's publish script, with the
- *                                    publish key instead of an owner's ID token (PUBLISH_KEY_SHA256)
+ *                                    the same two for the deployment's publish script, with the
+ *                                    publish key (PUBLISH_KEY_SHA256) instead of an owner's ID token;
+ *                                    narrower: uploads only under a published version, and bins at
+ *                                    most PUBLISH_TRASH_MAX files a request, each only if so named
  */
 
 const BOOK_ID = /^[a-z0-9-]{1,40}$/;
@@ -86,6 +88,8 @@ async function readableBook(env: Env, token: string, bookId: string, fetchImpl: 
  */
 const PUBLISHED_VERSION = /^p[0-9a-f]{16}$/;
 const PUBLISHED = /^p[0-9a-f]{16}-\d{3}\.(webp|png|jpg)$/;
+/** Two Drive calls per file (its name, then the bin) stay under the free plan's 50 subrequests. */
+export const PUBLISH_TRASH_MAX = 20;
 
 async function requirePublisher(env: Env, request: Request): Promise<void> {
   if (!env.PUBLISH_KEY_SHA256) throw new HttpError(404, 'not-found');
@@ -189,10 +193,25 @@ async function receivePage(env: Env, request: Request, bookId: string, n: number
 async function trashPages(env: Env, request: Request, fetchImpl: Fetch, published = false): Promise<Response> {
   const { files } = (await request.json().catch(() => ({}))) as { files?: unknown };
   if (!Array.isArray(files) || files.length > 400 || !files.every((f) => typeof f === 'string' && /^[A-Za-z0-9_-]{10,100}$/.test(f))) throw new HttpError(400, 'files');
+  if (published && files.length > PUBLISH_TRASH_MAX) throw new HttpError(400, 'files');
   const token = await driveToken(env, fetchImpl);
-  if (published) for (const f of files as string[]) if (!PUBLISHED.test(await fileName(env, token, f, fetchImpl))) throw new HttpError(403, 'not-published');
-  for (const f of files as string[]) await trashFile(env, token, f, fetchImpl);
-  return json({ trashed: files.length });
+  let ids = files as string[];
+  if (published) {
+    const present: string[] = [];
+    for (const f of ids) {
+      const name = await fileName(env, token, f, fetchImpl).catch((e: unknown) => {
+        // Already deleted for good: nothing to bin.
+        if (e instanceof HttpError && e.status === 404) return null;
+        throw e;
+      });
+      if (name === null) continue;
+      if (!PUBLISHED.test(name)) throw new HttpError(403, 'not-published');
+      present.push(f);
+    }
+    ids = present;
+  }
+  for (const f of ids) await trashFile(env, token, f, fetchImpl);
+  return json({ trashed: ids.length });
 }
 
 export async function handle(request: Request, env: Env, fetchImpl: Fetch = (u, i) => fetch(u, i), now = Date.now()): Promise<Response> {

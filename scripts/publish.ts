@@ -299,9 +299,10 @@ async function main() {
 }
 
 async function trash(worker: (path: string, init: RequestInit) => Promise<Response>, files: string[]) {
-  for (let i = 0; i < files.length; i += 400) {
-    const r = await worker('/publish/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files: files.slice(i, i + 400) }) }).catch(() => null);
-    if (!r?.ok) console.error(`publish: ${files.slice(i, i + 400).length} replaced pages stay in Drive (trash said ${r?.status ?? 'unreachable'})`);
+  // The Worker takes at most 20 a request (PUBLISH_TRASH_MAX in worker/src/index.ts).
+  for (let i = 0; i < files.length; i += 20) {
+    const r = await worker('/publish/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files: files.slice(i, i + 20) }) }).catch(() => null);
+    if (!r?.ok) console.error(`publish: ${files.slice(i, i + 20).length} pages stay in Drive (trash said ${r?.status ?? 'unreachable'})`);
   }
 }
 

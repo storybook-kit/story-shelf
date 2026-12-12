@@ -103,6 +103,7 @@ function fakeGoogle() {
     if (url.includes('/drive/v3/files?fields=id')) return Response.json({ id: `folder${calls.length}` });
     if (url.includes('/upload/drive/v3/files')) return Response.json({ id: 'newPageFile0001' });
     if (/\/drive\/v3\/files\/[^?]+$/.test(url) && init?.method === 'PATCH') return Response.json({});
+    if (url.includes('fileGone') && url.endsWith('fields=name')) return new Response('{}', { status: 404 });
     if (url.includes('/drive/v3/files/') && url.endsWith('fields=name')) return Response.json({ name: url.includes('filePublished') ? 'p0123456789abcdef-000.webp' : 'e1-000.webp' });
     return new Response('unexpected', { status: 500 });
   };
@@ -299,6 +300,14 @@ describe('publish routes', () => {
     const res = await handle(req('/publish/trash', PUBLISH_KEY, { method: 'POST', body: JSON.stringify({ files: ['filePublished01', 'fileGardenCover01'] }) }), env, g.fetchImpl);
     expect(res.status).toBe(403);
     expect(g.calls.some((c) => c.init?.method === 'PATCH')).toBe(false);
+  });
+
+  test('the key skips pages already deleted, and takes at most 20 a request', async () => {
+    const env = await withKey();
+    const res = await handle(req('/publish/trash', PUBLISH_KEY, { method: 'POST', body: JSON.stringify({ files: ['fileGone000001', 'filePublished01'] }) }), env, fakeGoogle().fetchImpl);
+    expect(await res.json()).toEqual({ trashed: 1 });
+    const many = Array.from({ length: 21 }, (_, i) => `filePublished${String(i).padStart(2, '0')}`);
+    expect((await handle(req('/publish/trash', PUBLISH_KEY, { method: 'POST', body: JSON.stringify({ files: many }) }), env, fakeGoogle().fetchImpl)).status).toBe(400);
   });
 
   test('a wrong key is refused before Drive is asked', async () => {
