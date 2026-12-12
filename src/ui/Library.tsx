@@ -269,7 +269,7 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
                 ))}
               </div>
             )}
-            <span className="shelf-count">
+            <span className="shelf-count" role="status">
               {chosenAge ? boxes.reduce((n, b) => n + b.books.length, 0) : books.length} books in {boxes.length} {boxes.length === 1 ? 'box' : 'boxes'}
             </span>
           </div>
