@@ -8,11 +8,15 @@
  * No sign-in, Firebase or page Worker: the build is given no Firebase or Worker setting (no VITE_*
  * variable but its own, and no .env file), and the app built with VITE_DEMO_ONLY creates no Firebase.
  * Every bundle passes `demo-bundle.ts shelf` first, since everything in demo/ is published.
+ * STORY_SHELF_DEMO_DIR builds it from another folder of bundles (the browser tests' fixture).
  */
 import { cpSync, rmSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
+import { demoDir } from './demo-dir';
 
 const ROOT = resolve(import.meta.dir, '..');
+/** demo/, or the folder STORY_SHELF_DEMO_DIR names (the browser tests' fixture). */
+const DEMO = demoDir();
 
 function fail(msg: string): never {
   console.error(`demo-site: ${msg}`);
@@ -46,5 +50,5 @@ run(['bunx', 'vite', 'build', '--outDir', out, '--emptyOutDir'], env);
 
 rmSync(resolve(out, 'demo'), { recursive: true, force: true });
 // _headers is the samples Worker's; a static host serves the files with its own headers.
-cpSync(resolve(ROOT, 'demo'), resolve(out, 'demo'), { recursive: true, filter: (src) => basename(src) !== '_headers' });
+cpSync(DEMO, resolve(out, 'demo'), { recursive: true, filter: (src) => basename(src) !== '_headers' });
 console.log(`demo-only site in ${out}, for ${base}`);

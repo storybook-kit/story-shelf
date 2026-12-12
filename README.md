@@ -7,10 +7,12 @@ tablets and computers.
 This repository is the app, open source. A family's books never enter it: they live in the
 owner's Google Drive and reach a reader only through the page Worker, after sign-in and a
 per-book check. Each deployment keeps its own settings (`deploy.config.json`) outside this
-repository. The demo's sample books in `demo/` are invented and public by design.
+repository. Sample books for the demo go in `demo/`: invented only, and public by design. It holds
+none at the moment.
 
-**Try it:** https://storybook-kit.github.io/story-shelf/ is the demo-only site, with sample books
-and no sign-in.
+**Try it:** https://storybook-kit.github.io/story-shelf/ is the demo-only site, with no sign-in. Its
+shelf is empty for now: the first sample books were withdrawn, and a free sampler book takes their
+place when it is ready.
 
 ## How access works
 
@@ -104,6 +106,13 @@ grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish rout
 
 ## The demo
 
+`demo/` holds no books at the moment. The first sample books were withdrawn, and a free sampler book
+replaces them when it is ready; until then the demo shows an empty shelf. This section describes the
+demo as it works once `demo/` holds books. The browser tests do not use `demo/`: they read two
+invented fixture books in `e2e/fixtures/demo`, written by `bun scripts/demo-fixture.ts`.
+`STORY_SHELF_DEMO_DIR=<folder>` points `demo-bundle.ts`, `dev-samples.ts` and `demo-site.ts` at
+another folder of bundles; it must exist, except for `demo-bundle.ts add`.
+
 **Look around with sample books** on the sign-in page (or `/sample`) opens a sample library
 without signing in. It holds invented books only, made for the demo, and shows the whole app:
 
@@ -112,7 +121,7 @@ without signing in. It holds invented books only, made for the demo, and shows t
 - Manage, where **Add a book** draws a PDF into pages in that tab only. Nothing is uploaded, and
   Drive and sharing are shown but cannot be used.
 
-The sample books live in `demo/` and are public by design. A static-assets Worker
+Sample books in `demo/` are public by design. A static-assets Worker
 (`samples/wrangler.toml`, deployed by `bun run deploy` when `deploy.config.json` has `"samples": true`)
 serves them to anyone. They never touch Hosting, so the public sample cannot use up the family
 app's Hosting quota. The sample library never asks Firestore or the page Worker for anything
@@ -206,8 +215,10 @@ bun run e2e            # browser tests: publish, share, read, on desktop and pho
 
 `bun run e2e` builds the app against the emulators (project `demo-storybooks`) and runs
 `scripts/dev-pages.ts`, the real Worker handler with Google and Drive stood in for, and
-`scripts/dev-samples.ts`, which serves `demo/` on its own origin (port 8788) as the samples Worker
-does. The test books are invented PDFs made by `e2e/make-book.ts`; no family book is used in tests.
+`scripts/dev-samples.ts`, which serves the fixture sample library (`e2e/fixtures/demo`, through
+`STORY_SHELF_DEMO_DIR`) on its own origin (port 8788) as the samples Worker does. The test books are
+invented: PDFs made by `e2e/make-book.ts`, and the two fixture books `scripts/demo-fixture.ts` bundles
+from them. No family book is used in tests.
 
 A local run by hand: start the emulators (`bunx firebase emulators:start --project demo-storybooks`),
 `bun scripts/seed-emulator.ts you@example.test`, `bun scripts/dev-pages.ts`,

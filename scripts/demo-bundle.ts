@@ -16,6 +16,9 @@
  * refuses anything that is not exactly a story-shelf-demo/1 bundle, since everything in that
  * folder is published to anyone.
  *
+ * STORY_SHELF_DEMO_DIR=<folder> works on that folder instead of demo/ (the browser tests' fixture,
+ * e2e/fixtures/demo, written by scripts/demo-fixture.ts). It must exist, except for `add`.
+ *
  * Pages come out as the live app's: square, 1600 px WebP, a spread cut into its two pages.
  * Needs pdftoppm (Homebrew poppler) for --pdf and cwebp (Homebrew webp).
  */
@@ -25,8 +28,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DEMO_FORMAT, manifestRefusal, type DemoManifest, type DemoShelf } from '../src/demo-format';
 import { PAGE_PX, splitPlan } from '../src/spread';
+import { demoDir } from './demo-dir';
 
-const ROOT = resolve(import.meta.dir, '..', 'demo');
+/** demo/, or the folder STORY_SHELF_DEMO_DIR names; only `add` may start a new one. */
+const ROOT = demoDir({ create: process.argv[2] === 'add' });
 /** Served with every file (demo/_headers); the one file in demo/ that is not a bundle or shelf.json. */
 const HEADERS_FILE = '_headers';
 const FLAGS = new Set(['invented', 'replace', 'yes']);
