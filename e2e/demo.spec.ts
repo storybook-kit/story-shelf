@@ -2,11 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { makeBook } from './make-book';
 
-// The six sample books left the demo on 2026-12-12; demo/ is empty until the free sampler book
-// arrives. These tests open named sample books, so they wait for the sampler and are rewritten for it.
-test.skip(true, 'demo/ holds no books until the free sampler book arrives');
 
-// The sample library: invented books from demo/ (scripts/dev-samples.ts here), open to anyone without signing in.
+// The sample library: two invented fixture books (scripts/demo-fixture.ts, served by scripts/dev-samples.ts), open to anyone without signing in.
 const FIRESTORE = `http://${process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080'}`;
 const PROJECT = 'demo-storybooks';
 const SHOTS = 'test-results/shots';
@@ -34,29 +31,29 @@ test('the sample library: no sign-in, sample books only, nothing reaches the fam
   await page.getByRole('button', { name: 'Look around with sample books' }).click();
   await expect(page).toHaveURL(/\/sample$/);
   await expect(page.getByText('Every book here is made up')).toBeVisible();
-  const kettle = page.getByRole('button', { name: 'Open The Moon Kettle' });
-  await expect(kettle).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open A Hedgehog Goes Sailing' })).toBeVisible();
+  const snail = page.getByRole('button', { name: 'Open The Slowest Snail in the Whole Orchard' });
+  await expect(snail).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Otter Counts the Stars' })).toBeVisible();
   await expect(page.getByText('A Family Book')).toHaveCount(0);
   await shot(page, '1-shelf');
 
   // Reading, and the same page in another art edition.
-  await kettle.click();
-  const reader = page.getByRole('dialog', { name: 'The Moon Kettle' });
+  await snail.click();
+  const reader = page.getByRole('dialog', { name: 'The Slowest Snail in the Whole Orchard' });
   await expect(reader.locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
   await reader.getByRole('button', { name: 'Open the book' }).click();
   const spread = info.project.name === 'desktop';
-  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 1–2 of 24' : 'Page 1 of 24');
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 1–2 of 8' : 'Page 1 of 8');
   await reader.getByRole('button', { name: 'Next page' }).click();
-  const label = spread ? 'Pages 3–4 of 24' : 'Page 2 of 24';
+  const label = spread ? 'Pages 3–4 of 8' : 'Page 2 of 8';
   await expect(reader.locator('.page-label')).toHaveText(label);
   const art = reader.getByLabel('Art edition');
-  await expect(art).toHaveValue(/^the-moon-kettle\/risograph\/[0-9a-f]{12}$/);
+  await expect(art).toHaveValue(/^the-slowest-snail\/pencil\/[0-9a-f]{12}$/);
   const showing = reader.locator('.leaf:not(.turned) .face.front img').last();
-  await expect(showing).toHaveAttribute('src', /:8788\/the-moon-kettle\/risograph\/p\d{3}\.webp\?v=[0-9a-f]{12}$/);
-  await art.selectOption({ label: 'Ink and wash edition' });
+  await expect(showing).toHaveAttribute('src', /:8788\/the-slowest-snail\/pencil\/p\d{3}\.webp\?v=[0-9a-f]{12}$/);
+  await art.selectOption({ label: 'Paint edition' });
   await expect(reader.locator('.page-label')).toHaveText(label);
-  await expect(reader.locator(`img[src*="/the-moon-kettle/codex-ink-wash/"]`).first()).toBeVisible();
+  await expect(reader.locator(`img[src*="/the-slowest-snail/paint/"]`).first()).toBeVisible();
   await page.waitForTimeout(1000);
   await shot(page, '2-other-edition');
   await reader.getByRole('button', { name: 'Back to the shelf' }).click();
@@ -89,7 +86,7 @@ test('curiosities: hidden delights in the sample library, none in the way of rea
   const spread = info.project.name === 'desktop';
   const note = page.locator('.egg-note.shown');
   await page.goto('/sample');
-  await expect(page.getByRole('button', { name: 'Open The Moon Kettle' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open The Slowest Snail in the Whole Orchard' })).toBeVisible();
   // Nothing found yet, so nothing says there is anything to find.
   await expect(page.getByRole('button', { name: /Curiosities found/ })).toHaveCount(0);
 
@@ -191,15 +188,15 @@ test('curiosities: hidden delights in the sample library, none in the way of rea
 test('a sample book with night-time pages: fireflies over pages from the samples Worker', async ({ page }, info) => {
   // Its pages come from another origin, so telling night from day needs them loaded for CORS.
   await page.goto('/sample');
-  await page.getByRole('button', { name: 'Open Tansy and the Sleepless Dragon' }).click();
-  const reader = page.getByRole('dialog', { name: 'Tansy and the Sleepless Dragon' });
+  await page.getByRole('button', { name: 'Open Otter Counts the Stars' }).click();
+  const reader = page.getByRole('dialog', { name: 'Otter Counts the Stars' });
   await expect(reader.locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
   await reader.getByRole('button', { name: 'Open the book' }).click();
   const spread = info.project.name === 'desktop';
-  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 1–2 of 28' : 'Page 1 of 28');
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 1–2 of 6' : 'Page 1 of 6');
   await expect(reader.locator('.fireflies')).toHaveCount(0);
   for (let i = 0; i < (spread ? 1 : 2); i++) await reader.getByRole('button', { name: 'Next page' }).click();
-  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 3–4 of 28' : 'Page 3 of 28');
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 3–4 of 6' : 'Page 3 of 6');
   await expect(reader.locator('.fireflies').first()).toBeVisible({ timeout: 8000 });
   await expect(page.locator('.egg-note')).toContainText('Fireflies');
   await page.waitForTimeout(1800);

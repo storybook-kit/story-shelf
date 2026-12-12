@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 
-// The six sample books left the demo on 2026-12-12; demo/ is empty until the free sampler book
-// arrives. These tests open named sample books, so they wait for the sampler and are rewritten for it.
-test.skip(true, 'demo/ holds no books until the free sampler book arrives');
 
 // The demo-only site (scripts/demo-site.ts) as a static host serves it under /story-shelf/: the
 // sample library alone. It asks nothing of any other address: no Firebase, no page Worker.
@@ -19,8 +16,8 @@ test('the demo-only site: the sample library alone, from its own folder, nothing
 
   await page.goto('/story-shelf/');
   await expect(page.getByText('Every book here is made up')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open Tansy and the Sleepless Dragon' })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole('button', { name: 'Open The Best Puddle in the Whole Farmyard' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Otter Counts the Stars' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('button', { name: 'Open The Slowest Snail in the Whole Orchard' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'storybook-kit/story-shelf' })).toHaveAttribute('href', 'https://github.com/storybook-kit/story-shelf');
@@ -28,12 +25,12 @@ test('the demo-only site: the sample library alone, from its own folder, nothing
   await page.screenshot({ path: 'test-results/shots/demo-site-shelf.png' });
 
   // Reading: pages come from the site's own demo/ folder.
-  await page.getByRole('button', { name: 'Open The Best Puddle in the Whole Farmyard' }).click();
-  const reader = page.getByRole('dialog', { name: 'The Best Puddle in the Whole Farmyard' });
+  await page.getByRole('button', { name: 'Open The Slowest Snail in the Whole Orchard' }).click();
+  const reader = page.getByRole('dialog', { name: 'The Slowest Snail in the Whole Orchard' });
   await expect(reader.locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
   await reader.getByRole('button', { name: 'Open the book' }).click();
-  await expect(reader.locator('.page-label')).toHaveText('Page 1 of 24');
-  await expect(reader.locator('.leaf:not(.turned) .face.front img').last()).toHaveAttribute('src', /^\/story-shelf\/demo\/the-best-puddle\/codex-cut-paper\/p\d{3}\.webp\?v=[0-9a-f]{12}$/);
+  await expect(reader.locator('.page-label')).toHaveText('Page 1 of 8');
+  await expect(reader.locator('.leaf:not(.turned) .face.front img').last()).toHaveAttribute('src', /^\/story-shelf\/demo\/the-slowest-snail\/pencil\/p\d{3}\.webp\?v=[0-9a-f]{12}$/);
   await page.waitForTimeout(800);
   await page.screenshot({ path: 'test-results/shots/demo-site-reading.png' });
   await reader.getByRole('button', { name: 'Back to the shelf' }).click();
@@ -56,7 +53,7 @@ for (const width of [320, 360, 412]) {
   test(`the reader's title on a ${width}px phone: whole, on two lines at most, clear of the page`, async ({ page }) => {
     await page.setViewportSize({ width, height: 860 });
     await page.goto('/story-shelf/');
-    for (const title of ['The Best Puddle in the Whole Farmyard', 'Clover and the Honey Dance']) {
+    for (const title of ['The Slowest Snail in the Whole Orchard', 'Otter Counts the Stars']) {
       await page.getByRole('button', { name: `Open ${title}` }).click();
       const reader = page.getByRole('dialog', { name: title });
       await reader.getByRole('button', { name: 'Open the book' }).click({ timeout: 10_000 });

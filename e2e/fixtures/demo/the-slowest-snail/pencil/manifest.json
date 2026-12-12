@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "the-slowest-snail",
+  "title": "The Slowest Snail in the Whole Orchard",
+  "cloth": "#4f6b3a",
+  "order": 1,
+  "edition": "pencil",
+  "label": "Pencil edition",
+  "rank": 1,
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp",
+    "p008.webp",
+    "p009.webp"
+  ],
+  "size": 1600,
+  "bytes": 144456
+}

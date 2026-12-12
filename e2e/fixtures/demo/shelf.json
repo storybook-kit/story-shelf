@@ -1,0 +1,42 @@
+{
+  "format": "story-shelf-demo/1",
+  "books": [
+    {
+      "id": "the-slowest-snail",
+      "title": "The Slowest Snail in the Whole Orchard",
+      "cloth": "#4f6b3a",
+      "order": 1,
+      "editions": [
+        {
+          "id": "pencil",
+          "label": "Pencil edition",
+          "pages": 10,
+          "bytes": 144456,
+          "version": "7d6f0c85d31c"
+        },
+        {
+          "id": "paint",
+          "label": "Paint edition",
+          "pages": 10,
+          "bytes": 147960,
+          "version": "a472dfbe015f"
+        }
+      ]
+    },
+    {
+      "id": "otter-counts-the-stars",
+      "title": "Otter Counts the Stars",
+      "cloth": "#3d5a80",
+      "order": 2,
+      "editions": [
+        {
+          "id": "watercolour",
+          "label": "Watercolour edition",
+          "pages": 8,
+          "bytes": 111024,
+          "version": "e5b276c097df"
+        }
+      ]
+    }
+  ]
+}

@@ -26,7 +26,8 @@ import { join, resolve } from 'node:path';
 import { DEMO_FORMAT, manifestRefusal, type DemoManifest, type DemoShelf } from '../src/demo-format';
 import { PAGE_PX, splitPlan } from '../src/spread';
 
-const ROOT = resolve(import.meta.dir, '..', 'demo');
+/** demo/, or another folder of bundles named by STORY_SHELF_DEMO_DIR (the browser tests' fixture). */
+const ROOT = process.env.STORY_SHELF_DEMO_DIR ? resolve(process.env.STORY_SHELF_DEMO_DIR) : resolve(import.meta.dir, '..', 'demo');
 /** Served with every file (demo/_headers); the one file in demo/ that is not a bundle or shelf.json. */
 const HEADERS_FILE = '_headers';
 const FLAGS = new Set(['invented', 'replace', 'yes']);

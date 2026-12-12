@@ -106,8 +106,9 @@ grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish rout
 ## The demo
 
 `demo/` holds no books at the moment. The first sample books were withdrawn, and a free sampler book
-replaces them when it is ready. Until then the two demo browser tests (`e2e/demo.spec.ts`,
-`e2e/demo-site.spec.ts`) are skipped, since they open named sample books.
+replaces them when it is ready. The browser tests do not use `demo/`: they read two invented fixture
+books in `e2e/fixtures/demo`, written by `bun scripts/demo-fixture.ts` (`STORY_SHELF_DEMO_DIR` points
+the demo scripts at any folder of bundles).
 
 **Look around with sample books** on the sign-in page (or `/sample`) opens a sample library
 without signing in. It holds invented books only, made for the demo, and shows the whole app:

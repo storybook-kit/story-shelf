@@ -1,6 +1,7 @@
 /**
  * The samples Worker for local runs and browser tests: demo/ on its own origin, with the headers
- * demo/_headers gives it in production and a real 404 for anything missing.
+ * demo/_headers gives it in production and a real 404 for anything missing. STORY_SHELF_DEMO_DIR
+ * serves another folder of bundles instead.
  *
  *   bun scripts/dev-samples.ts            (port 8788)
  */
@@ -8,7 +9,8 @@ import { existsSync, statSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
 
 const PORT = Number(process.env.SAMPLES_PORT ?? 8788);
-const ROOT = resolve(import.meta.dir, '..', 'demo');
+/** demo/, or the folder STORY_SHELF_DEMO_DIR names (the browser tests' fixture). */
+const ROOT = process.env.STORY_SHELF_DEMO_DIR ? resolve(process.env.STORY_SHELF_DEMO_DIR) : resolve(import.meta.dir, '..', 'demo');
 const HEADERS = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'X-Robots-Tag': 'noindex' };
 
 Bun.serve({
