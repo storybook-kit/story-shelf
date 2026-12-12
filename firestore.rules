@@ -5,8 +5,9 @@ rules_version = '2';
 // meta/access      { owners: [email] }            owners see every book and manage access
 // access/{email}   { name?, books: [bookId] }     the books one invited person may read
 // books/{bookId}   title, cloth, order, edition,  a book; its pages live in the owner's Drive
-//                  editions?, days?               its art editions, when more than one (src/library.ts);
-//                                                 days it marks every year, with a note (src/eggs.ts)
+//                  editions?, days?,              its art editions, when more than one (src/library.ts);
+//                  series?, seriesOrder?,         days it marks every year, with a note (src/eggs.ts);
+//                  kind?, ages?                   where it stands on a large shelf (src/boxes.ts)
 //
 // The page Worker reads books/{bookId} with the reader's own ID token, so these rules also decide
 // which pages it will serve. Emails are lowercase; only verified emails count.
@@ -83,13 +84,18 @@ service cloud.firestore {
         && (ds.size() < 6 || validDay(ds[5]));
     }
 
+    // An optional text field of a book: when present, 1 to `max` characters.
+    function optionalText(data, key, max) {
+      return !(key in data) || (data[key] is string && data[key].size() > 0 && data[key].size() <= max);
+    }
+
     match /books/{bookId} {
       allow get: if isOwner() || grantedBook(bookId);
       // Listing is for owners; a reader fetches each granted book by id.
       allow list: if isOwner();
       allow create, update: if isOwner()
         && bookId.matches('^[a-z0-9-]{1,40}$')
-        && request.resource.data.keys().hasOnly(['title', 'cloth', 'order', 'edition', 'editions', 'days'])
+        && request.resource.data.keys().hasOnly(['title', 'cloth', 'order', 'edition', 'editions', 'days', 'series', 'seriesOrder', 'kind', 'ages'])
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 120
@@ -97,7 +103,11 @@ service cloud.firestore {
         && request.resource.data.cloth.matches('^#[0-9a-fA-F]{6}$')
         && request.resource.data.order is number
         && (!('editions' in request.resource.data) || (request.resource.data.editions is list && request.resource.data.editions.size() <= 8))
-        && (!('days' in request.resource.data) || validDays(request.resource.data.days));
+        && (!('days' in request.resource.data) || validDays(request.resource.data.days))
+        && optionalText(request.resource.data, 'series', 60)
+        && (!('seriesOrder' in request.resource.data) || request.resource.data.seriesOrder is number)
+        && optionalText(request.resource.data, 'kind', 40)
+        && optionalText(request.resource.data, 'ages', 10);
       allow delete: if isOwner();
     }
 

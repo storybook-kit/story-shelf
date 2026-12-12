@@ -49,6 +49,9 @@ interface Props {
   onClosed: () => void;
   /** Who is reading (their account id, or the sample library's), for the bookplate's record. */
   reader: string;
+  /** Whether the book is one of this device's favourites; the heart on its closed cover toggles it. */
+  favourite?: boolean;
+  onFavourite?: () => void;
 }
 
 const TURN_MS = 900;
@@ -280,7 +283,7 @@ function Bookplate({ book, record, onClose }: { book: Book; record: ReadingRecor
   );
 }
 
-export function Reader({ book: given, geometry, cover: givenCover, onClosed, reader }: Props) {
+export function Reader({ book: given, geometry, cover: givenCover, onClosed, reader, favourite, onFavourite }: Props) {
   // A book in several art editions switches between them at the same place.
   const [art, setArt] = useState(given.edition?.version);
   const book = useMemo(() => {
@@ -609,6 +612,23 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
                 <div className={`face front${front === 0 ? ' cover' : ''}`}>
                   {front === 0 && cover ? <img src={cover} alt={`Cover of ${book.title}`} draggable={false} decoding="async" /> : <PageImage key={book.edition?.version} book={book} n={front} near={isNear(front, turned, mode)} lit={lit(front)} />}
                   <div className="shade" />
+                  {front === 0 && turned === 0 && onFavourite && (
+                    <button
+                      className={`heart-toggle${favourite ? ' on' : ''}`}
+                      aria-pressed={!!favourite}
+                      aria-label="Favourite"
+                      title={favourite ? 'In Favourites: tap to take it out' : 'Add to Favourites'}
+                      disabled={closing}
+                      // A tap on the heart is not a tap on the cover, which opens the book.
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onPointerUp={(e) => e.stopPropagation()}
+                      onClick={onFavourite}
+                    >
+                      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+                        <path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" />
+                      </svg>
+                    </button>
+                  )}
                 </div>
                 {mode === 'spread' && (
                   <div className={`face back${back === pages - 1 ? ' cover' : ''}`}>

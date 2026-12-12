@@ -2,8 +2,10 @@ import type { User } from 'firebase/auth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { signOut, verifiedEmail } from '../auth';
 import { APP_NAME, DEMO_ONLY, SOURCE_URL, STORAGE_PREFIX } from '../config';
+import { agesOf, boxed, boxesFor, favouritesBox, filterByAge, readable as readableOf, showsAges } from '../boxes';
 import { loadDemoShelf } from '../demo';
 import { findEgg, keySequence, OLD_CODE, tapCounter } from '../eggs';
+import { loadFavourites, toggleFavourite } from '../favourites';
 import { loadShelf, type Book, type Shelf as ShelfData } from '../library';
 import { bookPageUrl, forgetPages } from '../pages';
 import { prefersReducedMotion, readerGeometry, useViewport } from './geometry';
@@ -47,6 +49,10 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
   const [phase, setPhase] = useState<Phase>({ kind: 'shelf' });
   const [managing, setManaging] = useState(false);
   const [lastId, setLastId] = useState(() => localStorage.getItem(LAST_KEY));
+  // A large library's box sets (src/boxes.ts): the open box, the age chosen, this device's favourites.
+  const [openBox, setOpenBox] = useState<string | null>(null);
+  const [age, setAge] = useState<string | null>(null);
+  const [favourites, setFavourites] = useState(loadFavourites);
   const { vw, vh } = useViewport();
   const geometry = readerGeometry(vw, vh);
   // Curiosities (src/eggs.ts): evening on the shelf, and the books hopping.
@@ -91,9 +97,10 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
   }, [reload]);
 
   // The first covers, fetched once the shelf is up, so a book leaves the shelf with its cover on.
-  // Capped: the page cache holds 48 images, shared with the reader.
+  // Capped: the page cache holds 48 images, shared with the reader. A boxed shelf fetches none
+  // here: only the face-out book's cover and, when a box opens, the covers in its tray.
   useEffect(() => {
-    if (!shelf) return;
+    if (!shelf || boxed(shelf.books)) return;
     const later = window.requestIdleCallback ?? ((f: () => void) => window.setTimeout(f, 300));
     later(() => {
       for (const b of shelf.books.slice(0, PREFETCH_COVERS)) if (b.edition) void bookPageUrl(b, 0).catch(() => {});
@@ -110,6 +117,23 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
       .catch(() => null)
       .then((cover) => cover && setPhase((p) => (p.kind !== 'shelf' && p.book.id === book.id && !p.cover ? { ...p, cover } : p)));
   };
+
+  /** Puts the open box back, and gives focus back to it. */
+  const openBoxRef = useRef(openBox);
+  openBoxRef.current = openBox;
+  const closeBox = useCallback(() => {
+    const id = openBoxRef.current;
+    setOpenBox(null);
+    if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-box="${CSS.escape(id)}"]`)?.focus({ preventScroll: true }));
+  }, []);
+
+  // Escape puts an open box back, while the shelf is what is showing.
+  useEffect(() => {
+    if (!openBox || phase.kind !== 'shelf' || managing) return;
+    const on = (e: KeyboardEvent) => e.key === 'Escape' && closeBox();
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, [openBox, phase.kind, managing, closeBox]);
 
   const closed = () => {
     if (phase.kind !== 'reading') return;
@@ -137,7 +161,7 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
   }
 
   const books = shelf?.books ?? [];
-  const readable = books.filter((b) => b.edition?.files.length);
+  const readable = readableOf(books);
   const reading = readable.find((b) => b.id === lastId);
   const publishedAt = (b: Book) => {
     const p = b.edition?.published;
@@ -146,6 +170,14 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
   const newest = [...readable].sort((a, b) => publishedAt(b) - publishedAt(a))[0];
   const featured = reading ? { book: reading, label: 'reading now' } : newest ? { book: newest, label: 'new on the shelf' } : null;
   const away = phase.kind === 'shelf' ? null : phase.book.id;
+  // More than a dozen books stand in box sets; age chips filter them when there are ages to choose.
+  const isBoxed = boxed(books);
+  const ages = showsAges(books) ? agesOf(readable) : [];
+  const chosenAge = age && ages.includes(age) ? age : null;
+  const boxes = isBoxed ? filterByAge(boxesFor(books), chosenAge) : null;
+  const favouriteBox = isBoxed ? (filterByAge([favouritesBox(readable, favourites)], chosenAge).find((b) => b.books.length) ?? null) : null;
+  // A box that went (its last favourite taken out, or the shelf shrank) is no longer open.
+  const shownBox = openBox && [...(boxes ?? []), ...(favouriteBox ? [favouriteBox] : [])].some((b) => b.id === openBox) ? openBox : null;
 
   return (
     <div className={`room${evening ? ' evening' : ''}`}>
@@ -215,7 +247,51 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
             </button>
           </p>
         )}
-        {shelf ? <Shelf books={books} featured={featured} away={away} owner={shelf.owner} onOpen={open} hopping={hopping} onDrum={hop} /> : !problem && <div className="bookcase" style={{ minHeight: 280 }} aria-busy="true" />}
+        {boxes && (
+          <div className="shelf-tools">
+            {ages.length > 0 && (
+              <div className="ages" role="group" aria-label="For ages">
+                <span className="ages-label" aria-hidden="true">
+                  For ages
+                </span>
+                {[null, ...ages].map((a) => (
+                  <button
+                    key={a ?? 'all'}
+                    className="chip"
+                    aria-pressed={chosenAge === a}
+                    onClick={() => {
+                      setAge(a);
+                      setOpenBox(null);
+                    }}
+                  >
+                    {a ?? 'All'}
+                  </button>
+                ))}
+              </div>
+            )}
+            <span className="shelf-count" role="status">
+              {chosenAge ? boxes.reduce((n, b) => n + b.books.length, 0) : books.length} books in {boxes.length} {boxes.length === 1 ? 'box' : 'boxes'}
+            </span>
+          </div>
+        )}
+        {shelf ? (
+          <Shelf
+            books={books}
+            featured={featured}
+            away={away}
+            owner={shelf.owner}
+            onOpen={open}
+            hopping={hopping}
+            onDrum={hop}
+            boxes={boxes}
+            favourites={favouriteBox}
+            openBox={shownBox}
+            onToggleBox={(id) => (shownBox === id ? closeBox() : setOpenBox(id))}
+            onCloseBox={closeBox}
+          />
+        ) : (
+          !problem && <div className="bookcase" style={{ minHeight: 280 }} aria-busy="true" />
+        )}
       </main>
       <Curiosities />
 
@@ -231,7 +307,22 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
           onDone={() => setPhase((p) => (p.kind === 'lifting' ? { ...p, kind: 'reading' } : { kind: 'shelf' }))}
         />
       )}
-      {phase.kind === 'reading' && <Reader book={phase.book} geometry={geometry} cover={phase.cover} onClosed={closed} reader={demo ? 'sample' : (user?.uid ?? 'signed-out')} />}
+      {phase.kind === 'reading' && (
+        <Reader
+          book={phase.book}
+          geometry={geometry}
+          cover={phase.cover}
+          onClosed={closed}
+          reader={demo ? 'sample' : (user?.uid ?? 'signed-out')}
+          favourite={favourites.includes(phase.book.id)}
+          onFavourite={() => {
+            const next = toggleFavourite(favourites, phase.book.id);
+            setFavourites(next);
+            // The favourites box goes with its last book, and does not come back open.
+            if (openBox === 'favourites' && !next.some((id) => readable.some((b) => b.id === id))) setOpenBox(null);
+          }}
+        />
+      )}
 
       {managing && demo && shelf && (
         <DemoManage
