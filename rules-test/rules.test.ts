@@ -80,6 +80,20 @@ describe('books', () => {
     await assertFails(deleteDoc(doc(as(COUSIN), 'books/harbour')));
   });
 
+  test('art editions: owners write at most eight; the book’s readers read them', async () => {
+    const art = (n: number) => ({ id: `art${n}`, label: `Art ${n}`, version: `v${n}`, files: [`fileArt${n}Cover`] });
+    const harbour = (e: unknown) => setDoc(doc(as(OWNER), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: art(1), editions: e });
+    const eight = [1, 2, 3, 4, 5, 6, 7, 8].map(art);
+    await assertSucceeds(harbour(eight));
+    await assertFails(harbour([...eight, art(9)]));
+    await assertFails(harbour('every style'));
+    await assertFails(setDoc(doc(as(COUSIN), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: art(1), editions: [art(1)] }));
+    await assertSucceeds(harbour([art(1), art(2)]));
+    const read = await assertSucceeds(getDoc(doc(as(COUSIN), 'books/harbour')));
+    expect(read.data()?.editions).toHaveLength(2);
+    await assertFails(getDoc(doc(as(STRANGER), 'books/harbour')));
+  });
+
   test('special days: owners write at most six; the book’s readers, and only they, read them', async () => {
     const day = (n: number) => ({ on: `01-${String(n).padStart(2, '0')}`, note: 'An invented day' });
     const days = [1, 2, 3, 4, 5, 6].map(day);
@@ -160,12 +174,18 @@ describe('the page Worker under these rules', () => {
     forgetDecisions();
     kv.set('drive', await seal(workerEnv().SEAL_KEY, 'drive', { refreshToken: 'r', account: OWNER }));
     await env.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'books/harbour'), { title: 'The Harbour', cloth: '#9a6b78', order: 2, edition: { version: 'e1', files: ['fileHarbourCover1'] } });
+      await setDoc(doc(ctx.firestore(), 'books/harbour'), {
+        title: 'The Harbour',
+        cloth: '#9a6b78',
+        order: 2,
+        edition: { version: 'e1', files: ['fileHarbourCover1'] },
+        editions: [{ id: 'chalk', label: 'Chalk', version: 'c1', files: ['fileHarbourChalk1'] }],
+      });
     });
   });
 
-  const page = (book: string, email: string) =>
-    handle(new Request(`https://pages.example.test/books/${book}/pages/0`, { headers: { Authorization: `Bearer ${emulatorToken(email)}` } }), workerEnv(), fetchImpl);
+  const page = (book: string, email: string, art = '') =>
+    handle(new Request(`https://pages.example.test/books/${book}/pages/0${art ? `?e=${art}` : ''}`, { headers: { Authorization: `Bearer ${emulatorToken(email)}` } }), workerEnv(), fetchImpl);
 
   test('serves a granted book to its reader', async () => {
     const res = await page('harbour', COUSIN);
@@ -176,6 +196,12 @@ describe('the page Worker under these rules', () => {
   test('refuses a book the reader was not given', async () => {
     expect((await page('garden', COUSIN)).status).toBe(404);
     expect((await page('harbour', STRANGER)).status).toBe(404);
+  });
+
+  test('serves a granted book’s art edition to its reader, and to no one else', async () => {
+    expect((await page('harbour', COUSIN, 'chalk')).status).toBe(200);
+    expect((await page('harbour', STRANGER, 'chalk')).status).toBe(404);
+    expect((await page('harbour', COUSIN, 'nope')).status).toBe(404);
   });
 
   test('owners get every book', async () => {

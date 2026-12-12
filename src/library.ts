@@ -16,9 +16,15 @@ export interface Edition {
   source: string;
   /** Demo only: `files` are the page images' own URLs (sample bundles, or pages drawn in this tab), not Drive ids. */
   direct?: boolean;
+  /** The art edition's id, for a book in more than one: the page Worker serves that edition's pages. */
+  art?: string;
 }
 
-/** One of a book's art editions, for a book that comes in more than one (the demo's samples). */
+/**
+ * One of a book's art editions, for a book that comes in more than one. In Firestore a book keeps
+ * them as `editions`, a list of { id, label, version, files, published, source }, written by the
+ * publish script (scripts/publish.ts); `edition` is then the one that leads.
+ */
 export interface ArtEdition {
   id: string;
   label: string;
@@ -48,14 +54,28 @@ export interface Shelf {
   books: Book[];
 }
 
+function artEditions(raw: unknown): ArtEdition[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((r: Record<string, unknown> | null) => {
+    if (!r || typeof r.id !== 'string' || typeof r.version !== 'string' || !Array.isArray(r.files)) return [];
+    const { id, label, ...edition } = r;
+    return [{ id, label: typeof label === 'string' ? label : id, edition: { ...(edition as unknown as Edition), art: id } }];
+  });
+}
+
 const toBook = (id: string, d: Record<string, unknown>): Book => {
   const days = cleanDays(d.days);
+  const editions = artEditions(d.editions);
+  const given = (d.edition as Edition | null | undefined) ?? null;
+  // The leading edition is one of the art editions, so it carries its id.
+  const edition = (given && editions.find((e) => e.edition.version === given.version)?.edition) ?? given;
   return {
     id,
     title: String(d.title ?? id),
     cloth: typeof d.cloth === 'string' ? d.cloth : '#6b4f3a',
     order: typeof d.order === 'number' ? d.order : 0,
-    edition: (d.edition as Edition | null | undefined) ?? null,
+    edition,
+    ...(editions.length > 1 ? { editions } : {}),
     ...(days.length ? { days } : {}),
   };
 };
@@ -88,9 +108,19 @@ export async function loadShelf(email: string): Promise<Shelf> {
 
 // Owners only below; the rules refuse anyone else.
 
+const stored = ({ art: _art, direct: _direct, ...e }: Edition) => e;
+
 export async function saveBook(book: Book): Promise<void> {
   const days = cleanDays(book.days);
-  await setDoc(doc(db, 'books', book.id), { title: book.title, cloth: book.cloth, order: book.order, edition: book.edition, ...(days.length ? { days } : {}) });
+  const editions = book.editions?.map((a) => ({ id: a.id, label: a.label, ...stored(a.edition) }));
+  await setDoc(doc(db, 'books', book.id), {
+    title: book.title,
+    cloth: book.cloth,
+    order: book.order,
+    edition: book.edition && stored(book.edition),
+    ...(editions?.length ? { editions } : {}),
+    ...(days.length ? { days } : {}),
+  });
 }
 
 export async function deleteBook(id: string, grants: Grant[]): Promise<void> {

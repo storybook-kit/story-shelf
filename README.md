@@ -40,6 +40,8 @@ and no sign-in.
   missing book is the same 404, and Drive is never asked. It trusts a yes for two minutes, so a
   removed reader loses access within two minutes (pages already viewed stay in that browser's
   cache for up to a week).
+- **Art editions.** A book may come in several art editions (`editions` in `books/{id}`); the
+  Worker serves an edition's page only from the book the rules returned to that reader.
 - **Hosting serves only the app shell.** It holds no book content; `robots.txt` and a `noindex`
   tag keep it out of search engines. The demo's invented sample books are public by design and
   come from their own Worker (see "The demo"), not from Hosting.
@@ -56,6 +58,36 @@ Drive** moves the old edition's pages to Drive's bin.
 
 The digital editions this expects: square pages, a single cover, two-page spreads, a single back
 cover.
+
+### Publishing from page images, with no browser
+
+`scripts/publish.ts` publishes books from folders of page images, for a book pipeline that runs
+on the deployment's own machine:
+
+```sh
+bun scripts/worker-secrets.ts publish-key --config deploy.config.json     # once
+bun scripts/publish.ts --config deploy.config.json [--dry-run] [--key-file <path>] <book folder> [more]
+```
+
+A book folder holds one folder per art edition in the sample bundles' layout (`manifest.json`
+and its pages in reading order, see `src/demo-format.ts`); `rank` picks the edition that leads. A
+book in more than one edition gets the reader's art picker, as the samples do. Each run uploads
+only the editions whose pages changed, writes `books/{id}` (a new book stands after the shelf's
+last; an existing one keeps its place and special days), and moves replaced pages to Drive's bin.
+Owners see the book at once; no reader is given it: an owner does that in **Manage**.
+
+The write to `books/{id}` succeeds only if nobody changed the book during the run; a book may have
+at most eight editions, counting those already on the shelf. Exit 0 is done, 1 a remote failure
+or a book changed meanwhile (run again), 2 a wrong command or folder; a failed run moves the pages
+it uploaded to the bin. Pages a book had from a PDF stay in Drive when its art editions replace it.
+
+Two credentials, neither printed or stored in the repository: the **publish key**, whose file
+(`~/.config/story-shelf/<worker>.publish-key`, or under `$STORY_SHELF_KEYS`, or `--key-file`;
+readable by its owner only) stays on the machine that publishes while the Worker keeps only its
+SHA-256 (`PUBLISH_KEY_SHA256`); and the publisher's own gcloud sign-in for Firestore, as `admin.ts`
+uses. The key uploads pages named for a published edition's version and moves only pages so named
+to the bin, never an owner's PDF pages or any other file; it reads no page and changes no book,
+grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish routes.
 
 ## Reading
 
@@ -233,7 +265,8 @@ One time, by the owner:
    secret from Firebase Auth with your gcloud sign-in and pipes it to `wrangler secret put`,
    unprinted) and `bun scripts/worker-secrets.ts seal-key --config <path>`. It refuses to replace a
    key already set; with `--replace` it does, and the stored Drive connection must then be
-   connected again in Manage.
+   connected again in Manage. Optional, only for publishing from page images:
+   `bun scripts/worker-secrets.ts publish-key --config <path>` (see "Publishing from page images").
 6. **First owner**: `bun scripts/admin.ts owners <project-id> <your email>`. Further owners and
    readers are added in the app.
 
@@ -249,7 +282,7 @@ One time, by the owner:
 | `src/publish.ts` | PDF to page images to Drive |
 | `worker/` | the page Worker |
 | `firestore.rules`, `rules-test/` | the rules and their emulator tests |
-| `scripts/` | deploy, the demo-only site's build, local page and sample servers, the sample-book bundler, emulator seeding, owner bootstrap, icons |
+| `scripts/` | deploy, publishing from page images (`publish.ts`), the demo-only site's build, local page and sample servers, the sample-book bundler, emulator seeding, owner bootstrap, icons |
 | `demo/`, `samples/` | the demo's invented sample books and the static Worker that serves them |
 
 ## License

@@ -9,6 +9,8 @@ export interface Env {
   GOOGLE_CLIENT_SECRET?: string;
   /** Secret: 32+ random bytes, base64. Seals the Drive grant in KV. */
   SEAL_KEY: string;
+  /** Secret, optional: the SHA-256 (base64url) of the publish script's key; without it the publish routes are off. */
+  PUBLISH_KEY_SHA256?: string;
   /** Space-separated origins allowed to call this Worker (the app's site; a local preview in development). */
   APP_ORIGINS: string;
   /** Holds the sealed Drive grant and the Drive folder ids. */

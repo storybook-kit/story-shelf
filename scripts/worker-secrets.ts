@@ -3,6 +3,7 @@
  *
  *   bun scripts/worker-secrets.ts client-secret <project-id> [--config <file>]   the OAuth web client's secret
  *   bun scripts/worker-secrets.ts seal-key [--replace] [--config <file>]         a new random SEAL_KEY
+ *   bun scripts/worker-secrets.ts publish-key [--replace] [--config <file>]      a new key for scripts/publish.ts
  *
  * The Worker is the one deploy.config.json names (workerName), else worker/wrangler.toml's.
  *
@@ -10,9 +11,14 @@
  * piped straight into `wrangler secret put`; neither value is printed or written to disk.
  * A new SEAL_KEY makes the stored Drive connection unreadable, so seal-key refuses to replace one
  * without --replace; connect Drive again after it.
+ *
+ * publish-key writes a new random key to a file only you can read (scripts/publish-key.ts says
+ * where) and gives the Worker only its SHA-256, PUBLISH_KEY_SHA256. A new one stops the old.
  */
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { configArg, loadConfig, workerName } from './deploy-config';
+import { publishKeyPath, writePublishKey } from './publish-key';
 
 const { path: configPath, rest: argv } = configArg(process.argv.slice(2));
 const WORKER = workerName(existsSync(configPath) ? loadConfig(configPath) : null);
@@ -52,8 +58,15 @@ if (cmd === 'client-secret' && project) {
 } else if (cmd === 'seal-key') {
   if (!rest.includes('--replace') && hasSecret('SEAL_KEY')) throw new Error('SEAL_KEY is already set; --replace makes the stored Drive connection unreadable');
   await put('SEAL_KEY', Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'));
+} else if (cmd === 'publish-key') {
+  const path = publishKeyPath(WORKER);
+  if (!rest.includes('--replace') && hasSecret('PUBLISH_KEY_SHA256')) throw new Error(`PUBLISH_KEY_SHA256 is already set (its key: ${path}); --replace makes a new one`);
+  const key = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+  await put('PUBLISH_KEY_SHA256', createHash('sha256').update(key).digest('base64url'));
+  writePublishKey(path, key);
+  console.log(`publish key written to ${path}`);
 } else {
-  console.error('usage: bun scripts/worker-secrets.ts client-secret <project-id> | seal-key [--replace]');
+  console.error('usage: bun scripts/worker-secrets.ts client-secret <project-id> | seal-key [--replace] | publish-key [--replace]');
   process.exit(2);
 }
 export {};

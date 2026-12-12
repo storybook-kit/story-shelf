@@ -1,5 +1,5 @@
 import { sha256 } from './b64';
-import { bookFolder, downloadPage, forgetFolders, trashFile, uploadPage } from './drive';
+import { bookFolder, downloadPage, fileName, forgetFolders, trashFile, uploadPage } from './drive';
 import { HttpError, type Env, type Fetch } from './env';
 import { readDoc } from './firestore';
 import { accessToken, exchangeCode, type DriveGrant } from './google';
@@ -10,11 +10,17 @@ import { seal, unseal } from './seal';
  * Worker serves one page to one signed-in reader after Firestore, under the project's rules, has
  * returned the book to that reader's own ID token.
  *
- *   GET  /books/:book/pages/:n       a page image, for a reader of the book (or an owner)
+ *   GET  /books/:book/pages/:n[?e=]  a page image, for a reader of the book (or an owner); `e`
+ *                                    names one of the book's art editions, else its default edition
  *   GET  /owner/drive                whether the owner's Drive is connected, and as whom
  *   POST /owner/drive {code}         connect it: the one-time code from Google's code client
  *   PUT  /owner/books/:book/pages/:n upload a page image to the book's Drive folder; answers {id}
  *   POST /owner/trash {files}        move page files of a replaced edition to Drive's bin
+ *   PUT  /publish/books/:book/pages/:n, POST /publish/trash
+ *                                    the same two for the deployment's publish script, with the
+ *                                    publish key (PUBLISH_KEY_SHA256) instead of an owner's ID token;
+ *                                    narrower: uploads only under a published version, and bins at
+ *                                    most PUBLISH_TRASH_MAX files a request, each only if so named
  */
 
 const BOOK_ID = /^[a-z0-9-]{1,40}$/;
@@ -29,7 +35,13 @@ interface Edition {
   files: string[];
 }
 
-const decisions = new Map<string, { edition: Edition | null; until: number }>();
+/** What a reader may open of one book: its default edition and its art editions by id. */
+interface Readable {
+  edition: Edition | null;
+  editions: Map<string, Edition>;
+}
+
+const decisions = new Map<string, { readable: Readable; until: number }>();
 export const forgetDecisions = () => decisions.clear();
 
 function bearer(request: Request): string {
@@ -38,23 +50,54 @@ function bearer(request: Request): string {
   return token;
 }
 
-function editionOf(doc: Record<string, unknown>): Edition | null {
-  const e = doc.edition as { version?: unknown; files?: unknown } | null | undefined;
+function editionOf(raw: unknown): Edition | null {
+  const e = raw as { version?: unknown; files?: unknown } | null | undefined;
   if (!e || typeof e.version !== 'string' || !Array.isArray(e.files)) return null;
   return { version: e.version, files: e.files.filter((f): f is string => typeof f === 'string') };
 }
 
-/** The book's current edition when the caller may read the book; 404 when not (missing and refused look alike). */
-async function readableEdition(env: Env, token: string, bookId: string, fetchImpl: Fetch, now: number): Promise<Edition | null> {
+function readableOf(doc: Record<string, unknown>): Readable {
+  const editions = new Map<string, Edition>();
+  for (const raw of Array.isArray(doc.editions) ? doc.editions : []) {
+    const id = (raw as { id?: unknown } | null)?.id;
+    const e = editionOf(raw);
+    if (typeof id === 'string' && e) editions.set(id, e);
+  }
+  return { edition: editionOf(doc.edition), editions };
+}
+
+/** What the caller may read of the book; 404 when they may not (missing and refused look alike). */
+async function readableBook(env: Env, token: string, bookId: string, fetchImpl: Fetch, now: number): Promise<Readable> {
   const key = `${await sha256(token)}:${bookId}`;
   const hit = decisions.get(key);
-  if (hit && hit.until > now) return hit.edition;
+  if (hit && hit.until > now) return hit.readable;
   const doc = await readDoc(env, token, `books/${bookId}`, fetchImpl);
   if (!doc) throw new HttpError(404, 'not-found');
-  const edition = editionOf(doc);
+  const readable = readableOf(doc);
   if (decisions.size > 2000) decisions.clear();
-  decisions.set(key, { edition, until: now + DECISION_MS });
-  return edition;
+  decisions.set(key, { readable, until: now + DECISION_MS });
+  return readable;
+}
+
+/**
+ * The publish script's key. The Worker keeps only its SHA-256 (base64url) as a secret; without
+ * that secret the publish routes answer 404. The key uploads page files named for a published
+ * edition's version (`p` and 16 hex digits, PUBLISHED) and moves only files so named to the bin:
+ * never a page an owner published from a PDF, nor any other file. It reads no page and changes no
+ * book, grant or owner (the script writes the book with its own sign-in).
+ */
+const PUBLISHED_VERSION = /^p[0-9a-f]{16}$/;
+const PUBLISHED = /^p[0-9a-f]{16}-\d{3}\.(webp|png|jpg)$/;
+/** Two Drive calls per file (its name, then the bin) stay under the free plan's 50 subrequests. */
+export const PUBLISH_TRASH_MAX = 20;
+
+async function requirePublisher(env: Env, request: Request): Promise<void> {
+  if (!env.PUBLISH_KEY_SHA256) throw new HttpError(404, 'not-found');
+  const given = await sha256(bearer(request));
+  const want = env.PUBLISH_KEY_SHA256;
+  let diff = given.length ^ want.length;
+  for (let i = 0; i < Math.min(given.length, want.length); i++) diff |= given.charCodeAt(i) ^ want.charCodeAt(i);
+  if (diff !== 0) throw new HttpError(403, 'publish-key');
 }
 
 async function requireOwner(env: Env, token: string, fetchImpl: Fetch): Promise<void> {
@@ -90,7 +133,9 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 async function servePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch, now: number): Promise<Response> {
   const token = bearer(request);
-  const edition = await readableEdition(env, token, bookId, fetchImpl, now);
+  const readable = await readableBook(env, token, bookId, fetchImpl, now);
+  const art = new URL(request.url).searchParams.get('e');
+  const edition = art ? (readable.editions.get(art) ?? null) : readable.edition;
   const fileId = edition?.files[n];
   if (!edition || !fileId) throw new HttpError(404, 'not-found');
 
@@ -131,12 +176,11 @@ async function driveStatus(env: Env, request: Request, fetchImpl: Fetch): Promis
   return json(grant ? { connected: true, account: grant.account } : { connected: false });
 }
 
-async function receivePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch): Promise<Response> {
-  await requireOwner(env, bearer(request), fetchImpl);
+async function receivePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch, published = false): Promise<Response> {
   const type = (request.headers.get('Content-Type') ?? '').split(';')[0]!.trim();
   if (!PAGE_TYPES.has(type)) throw new HttpError(415, 'page-type');
   const edition = new URL(request.url).searchParams.get('edition') ?? '';
-  if (!/^[A-Za-z0-9-]{1,40}$/.test(edition)) throw new HttpError(400, 'edition');
+  if (!/^[A-Za-z0-9-]{1,40}$/.test(edition) || (published && !PUBLISHED_VERSION.test(edition))) throw new HttpError(400, 'edition');
   const body = await request.arrayBuffer();
   if (body.byteLength === 0 || body.byteLength > MAX_PAGE_BYTES) throw new HttpError(413, 'page-size');
   const token = await driveToken(env, fetchImpl);
@@ -146,13 +190,28 @@ async function receivePage(env: Env, request: Request, bookId: string, n: number
   return json({ id });
 }
 
-async function trashPages(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
-  await requireOwner(env, bearer(request), fetchImpl);
+async function trashPages(env: Env, request: Request, fetchImpl: Fetch, published = false): Promise<Response> {
   const { files } = (await request.json().catch(() => ({}))) as { files?: unknown };
   if (!Array.isArray(files) || files.length > 400 || !files.every((f) => typeof f === 'string' && /^[A-Za-z0-9_-]{10,100}$/.test(f))) throw new HttpError(400, 'files');
+  if (published && files.length > PUBLISH_TRASH_MAX) throw new HttpError(400, 'files');
   const token = await driveToken(env, fetchImpl);
-  for (const f of files as string[]) await trashFile(env, token, f, fetchImpl);
-  return json({ trashed: files.length });
+  let ids = files as string[];
+  if (published) {
+    const present: string[] = [];
+    for (const f of ids) {
+      const name = await fileName(env, token, f, fetchImpl).catch((e: unknown) => {
+        // Already deleted for good: nothing to bin.
+        if (e instanceof HttpError && e.status === 404) return null;
+        throw e;
+      });
+      if (name === null) continue;
+      if (!PUBLISHED.test(name)) throw new HttpError(403, 'not-published');
+      present.push(f);
+    }
+    ids = present;
+  }
+  for (const f of ids) await trashFile(env, token, f, fetchImpl);
+  return json({ trashed: ids.length });
 }
 
 export async function handle(request: Request, env: Env, fetchImpl: Fetch = (u, i) => fetch(u, i), now = Date.now()): Promise<Response> {
@@ -161,16 +220,25 @@ export async function handle(request: Request, env: Env, fetchImpl: Fetch = (u, 
   let res: Response;
   try {
     const { pathname } = new URL(request.url);
-    const page = /^\/(owner\/)?books\/([^/]+)\/pages\/(\d{1,3})$/.exec(pathname);
+    const page = /^\/(?:(owner|publish)\/)?books\/([^/]+)\/pages\/(\d{1,3})$/.exec(pathname);
     if (page) {
-      const [, owner, bookId, n] = page;
+      const [, writer, bookId, n] = page;
       if (!BOOK_ID.test(bookId!)) throw new HttpError(404, 'not-found');
-      if (!owner && request.method === 'GET') res = await servePage(env, request, bookId!, Number(n), fetchImpl, now);
-      else if (owner && request.method === 'PUT') res = await receivePage(env, request, bookId!, Number(n), fetchImpl);
-      else throw new HttpError(405, 'method');
+      if (!writer && request.method === 'GET') res = await servePage(env, request, bookId!, Number(n), fetchImpl, now);
+      else if (writer && request.method === 'PUT') {
+        if (writer === 'owner') await requireOwner(env, bearer(request), fetchImpl);
+        else await requirePublisher(env, request);
+        res = await receivePage(env, request, bookId!, Number(n), fetchImpl, writer === 'publish');
+      } else throw new HttpError(405, 'method');
     } else if (pathname === '/owner/drive' && request.method === 'GET') res = await driveStatus(env, request, fetchImpl);
     else if (pathname === '/owner/drive' && request.method === 'POST') res = await connectDrive(env, request, fetchImpl);
-    else if (pathname === '/owner/trash' && request.method === 'POST') res = await trashPages(env, request, fetchImpl);
+    else if (pathname === '/owner/trash' && request.method === 'POST') {
+      await requireOwner(env, bearer(request), fetchImpl);
+      res = await trashPages(env, request, fetchImpl);
+    } else if (pathname === '/publish/trash' && request.method === 'POST') {
+      await requirePublisher(env, request);
+      res = await trashPages(env, request, fetchImpl, true);
+    }
     else throw new HttpError(404, 'not-found');
   } catch (e) {
     if (!(e instanceof HttpError)) console.error('unexpected', e instanceof Error ? e.message : String(e));

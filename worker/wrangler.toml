@@ -1,5 +1,6 @@
-# The page Worker. Secrets (never in this file): GOOGLE_CLIENT_SECRET, SEAL_KEY
-#   bun scripts/worker-secrets.ts client-secret <project-id>; bun scripts/worker-secrets.ts seal-key
+# The page Worker. Secrets (never in this file): GOOGLE_CLIENT_SECRET, SEAL_KEY, and optionally PUBLISH_KEY_SHA256
+#   bun scripts/worker-secrets.ts client-secret <project-id>; bun scripts/worker-secrets.ts seal-key;
+#   bun scripts/worker-secrets.ts publish-key (only for scripts/publish.ts)
 name = "story-shelf-pages"  # deploy.config.json workerName replaces it
 main = "src/index.ts"
 compatibility_date = "2026-11-01"
