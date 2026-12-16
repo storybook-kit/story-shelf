@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "juniper-hops-along",
+  "title": "Juniper Hops Along",
+  "cloth": "#a3a557",
+  "order": 15,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "Juniper Hops",
+  "seriesOrder": 4,
+  "ages": "2-5",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 254040
+}

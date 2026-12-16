@@ -9,9 +9,9 @@ it works; these are the rules for changing it.
   image, manuscript text or screenshot of a real page goes into it, a PR, an issue, a log or a
   test. Tests use the invented books from `e2e/make-book.ts` and `e2e/box-library.ts`, and the two
   fixture bundles made from make-book's in `e2e/fixtures/demo` (`scripts/demo-fixture.ts`).
-- The one kind of book content here is invented sample books: the demo's in `demo/` (none at the
-  moment; a free sampler comes later) and the test fixtures above. Demo books are invented for
-  the demo (made-up characters and places, nothing from a family's book), served to anyone by their
+- The one kind of book content here is invented sample books: the demo's in `demo/`, drawn by
+  `scripts/demo-books.ts`, and the test fixtures above. Demo books are invented for the demo (made-up
+  characters and places, nothing from a family's book or a book for sale), served to anyone by their
   own static Worker (`samples/wrangler.toml`, never Hosting) and by the demo-only site on GitHub
   Pages (`scripts/demo-site.ts`), and checked by `bun scripts/demo-bundle.ts shelf` before they are
   published. The sample library (`/sample`) asks Firestore and the page Worker for nothing; the

@@ -9,6 +9,9 @@ import type { Book } from './library';
 /** More readable books than this, and the shelf turns into box sets. */
 export const BOX_THRESHOLD = 12;
 
+/** The limits on a book's shelf fields; firestore.rules, scripts/publish.ts and the demo's bundles check the same. */
+export const FIELD_MAX = { series: 60, kind: 40, ages: 10 } as const;
+
 export const MORE_BOOKS = 'More books';
 export const FAVOURITES = 'Favourites';
 

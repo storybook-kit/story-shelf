@@ -1,0 +1,26 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "moss-and-the-lost-bell",
+  "title": "Moss and the Lost Bell",
+  "cloth": "#c08a35",
+  "order": 10,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "Moss the Badger",
+  "seriesOrder": 5,
+  "ages": "4-7",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp",
+    "p008.webp",
+    "p009.webp"
+  ],
+  "size": 1600,
+  "bytes": 343446
+}

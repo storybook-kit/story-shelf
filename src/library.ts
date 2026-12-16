@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, type Timestamp } from 'firebase/firestore';
+import { FIELD_MAX } from './boxes';
 import { cleanDays, type SpecialDay } from './eggs';
 import { db } from './firebase';
 
@@ -51,9 +52,6 @@ export interface Book {
   ages?: string;
 }
 
-/** The limits on a book's shelf fields; firestore.rules and scripts/publish.ts check the same. */
-export const FIELD_MAX = { series: 60, kind: 40, ages: 10 } as const;
-
 /** A shelf field's text, trimmed, or undefined when it is empty, too long or not text. */
 export function cleanText(v: unknown, max: number): string | undefined {
   if (typeof v !== 'string') return undefined;
@@ -74,6 +72,8 @@ export function shelfFields(d: Record<string, unknown>): Pick<Book, 'series' | '
     ...(ages ? { ages } : {}),
   };
 }
+
+export { FIELD_MAX };
 
 export interface Grant {
   email: string;
