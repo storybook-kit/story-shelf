@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "the-brass-kite-in-winter",
+  "title": "The Brass Kite in Winter",
+  "cloth": "#b5835a",
+  "order": 20,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "The Brass Kite",
+  "seriesOrder": 5,
+  "ages": "4-7",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 231950
+}

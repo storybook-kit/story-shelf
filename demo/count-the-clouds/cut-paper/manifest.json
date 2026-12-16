@@ -1,0 +1,23 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "count-the-clouds",
+  "title": "Count the Clouds",
+  "cloth": "#c98a3a",
+  "order": 26,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "kind": "Counting",
+  "ages": "0-3",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 175528
+}

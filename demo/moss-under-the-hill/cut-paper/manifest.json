@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "moss-under-the-hill",
+  "title": "Moss Under the Hill",
+  "cloth": "#8c6a4f",
+  "order": 9,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "Moss the Badger",
+  "seriesOrder": 4,
+  "ages": "4-7",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 263058
+}

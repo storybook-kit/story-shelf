@@ -1,4 +1,550 @@
 {
   "format": "story-shelf-demo/1",
-  "books": []
+  "books": [
+    {
+      "id": "hush-little-owl",
+      "title": "Hush, Little Owl",
+      "cloth": "#4f5d75",
+      "order": 1,
+      "kind": "Bedtime verse",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 256324,
+          "version": "6770f34ab2bb"
+        }
+      ]
+    },
+    {
+      "id": "the-sleepy-stars",
+      "title": "The Sleepy Stars",
+      "cloth": "#3f6f7a",
+      "order": 2,
+      "kind": "Bedtime verse",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 272076,
+          "version": "8b49467b4e9f"
+        }
+      ]
+    },
+    {
+      "id": "ten-soft-blankets",
+      "title": "Ten Soft Blankets",
+      "cloth": "#75608a",
+      "order": 3,
+      "kind": "Bedtime verse",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 182264,
+          "version": "cf633834c09c"
+        }
+      ]
+    },
+    {
+      "id": "moon-over-the-barn",
+      "title": "Moon Over the Barn",
+      "cloth": "#4f5d75",
+      "order": 4,
+      "kind": "Bedtime verse",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 281504,
+          "version": "81c636abbb04"
+        }
+      ]
+    },
+    {
+      "id": "night-train-lullaby",
+      "title": "Night Train Lullaby",
+      "cloth": "#3f6f7a",
+      "order": 5,
+      "kind": "Bedtime verse",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 256148,
+          "version": "bb5458bc5aa3"
+        }
+      ]
+    },
+    {
+      "id": "moss-the-badger",
+      "title": "Moss the Badger",
+      "cloth": "#7d5a44",
+      "order": 6,
+      "series": "Moss the Badger",
+      "seriesOrder": 1,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 257150,
+          "version": "5a17dcdcdaec"
+        }
+      ]
+    },
+    {
+      "id": "moss-and-the-muddy-lane",
+      "title": "Moss and the Muddy Lane",
+      "cloth": "#b0603f",
+      "order": 7,
+      "series": "Moss the Badger",
+      "seriesOrder": 2,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 233538,
+          "version": "fa4208237d62"
+        }
+      ]
+    },
+    {
+      "id": "moss-finds-a-feather",
+      "title": "Moss Finds a Feather",
+      "cloth": "#5d7a4a",
+      "order": 8,
+      "series": "Moss the Badger",
+      "seriesOrder": 3,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 235006,
+          "version": "25dd7f6e63ae"
+        }
+      ]
+    },
+    {
+      "id": "moss-under-the-hill",
+      "title": "Moss Under the Hill",
+      "cloth": "#8c6a4f",
+      "order": 9,
+      "series": "Moss the Badger",
+      "seriesOrder": 4,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 263058,
+          "version": "f63654e02d85"
+        }
+      ]
+    },
+    {
+      "id": "moss-and-the-lost-bell",
+      "title": "Moss and the Lost Bell",
+      "cloth": "#c08a35",
+      "order": 10,
+      "series": "Moss the Badger",
+      "seriesOrder": 5,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 10,
+          "bytes": 343446,
+          "version": "b228da5dd21a"
+        }
+      ]
+    },
+    {
+      "id": "moss-goes-home",
+      "title": "Moss Goes Home",
+      "cloth": "#3f6474",
+      "order": 11,
+      "series": "Moss the Badger",
+      "seriesOrder": 6,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 240054,
+          "version": "558bdb648de8"
+        }
+      ]
+    },
+    {
+      "id": "juniper-hops",
+      "title": "Juniper Hops",
+      "cloth": "#6f7f4f",
+      "order": 12,
+      "series": "Juniper Hops",
+      "seriesOrder": 1,
+      "ages": "2-5",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 227966,
+          "version": "ff3002609be5"
+        }
+      ]
+    },
+    {
+      "id": "juniper-hops-to-school",
+      "title": "Juniper Hops to School",
+      "cloth": "#a3a557",
+      "order": 13,
+      "series": "Juniper Hops",
+      "seriesOrder": 2,
+      "ages": "2-5",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 233070,
+          "version": "ef2e301c778f"
+        }
+      ]
+    },
+    {
+      "id": "juniper-hops-in-the-snow",
+      "title": "Juniper Hops in the Snow",
+      "cloth": "#6f7f4f",
+      "order": 14,
+      "series": "Juniper Hops",
+      "seriesOrder": 3,
+      "ages": "2-5",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 243568,
+          "version": "c05503aa5022"
+        }
+      ]
+    },
+    {
+      "id": "juniper-hops-along",
+      "title": "Juniper Hops Along",
+      "cloth": "#a3a557",
+      "order": 15,
+      "series": "Juniper Hops",
+      "seriesOrder": 4,
+      "ages": "2-5",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 254040,
+          "version": "fbae40e8cf9a"
+        }
+      ]
+    },
+    {
+      "id": "the-brass-kite",
+      "title": "The Brass Kite",
+      "cloth": "#b5835a",
+      "order": 16,
+      "series": "The Brass Kite",
+      "seriesOrder": 1,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 244256,
+          "version": "d6c62e196b6f"
+        }
+      ]
+    },
+    {
+      "id": "the-brass-kite-over-the-sea",
+      "title": "The Brass Kite Over the Sea",
+      "cloth": "#c9743f",
+      "order": 17,
+      "series": "The Brass Kite",
+      "seriesOrder": 2,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 250080,
+          "version": "bb2c3377e37a"
+        }
+      ]
+    },
+    {
+      "id": "the-brass-kite-and-the-storm",
+      "title": "The Brass Kite and the Storm",
+      "cloth": "#b5835a",
+      "order": 18,
+      "series": "The Brass Kite",
+      "seriesOrder": 3,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 244636,
+          "version": "31ae481ae9ee"
+        }
+      ]
+    },
+    {
+      "id": "the-brass-kite-comes-down",
+      "title": "The Brass Kite Comes Down",
+      "cloth": "#c9743f",
+      "order": 19,
+      "series": "The Brass Kite",
+      "seriesOrder": 4,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 235084,
+          "version": "7c55a6ce5d12"
+        }
+      ]
+    },
+    {
+      "id": "the-brass-kite-in-winter",
+      "title": "The Brass Kite in Winter",
+      "cloth": "#b5835a",
+      "order": 20,
+      "series": "The Brass Kite",
+      "seriesOrder": 5,
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 231950,
+          "version": "cb195222fe87"
+        }
+      ]
+    },
+    {
+      "id": "captain-puddle",
+      "title": "Captain Puddle",
+      "cloth": "#3d6f7a",
+      "order": 21,
+      "series": "Captain Puddle",
+      "seriesOrder": 1,
+      "ages": "2-5",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 218212,
+          "version": "a8c9e4f6a78d"
+        }
+      ]
+    },
+    {
+      "id": "captain-puddle-sets-sail",
+      "title": "Captain Puddle Sets Sail",
+      "cloth": "#4b8f9a",
+      "order": 22,
+      "series": "Captain Puddle",
+      "seriesOrder": 2,
+      "ages": "2-5",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 203696,
+          "version": "514caa423e46"
+        }
+      ]
+    },
+    {
+      "id": "captain-puddle-and-the-duck",
+      "title": "Captain Puddle and the Duck",
+      "cloth": "#3d6f7a",
+      "order": 23,
+      "series": "Captain Puddle",
+      "seriesOrder": 3,
+      "ages": "2-5",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 237606,
+          "version": "ce310f13315c"
+        }
+      ]
+    },
+    {
+      "id": "one-red-wagon",
+      "title": "One Red Wagon",
+      "cloth": "#c98a3a",
+      "order": 24,
+      "kind": "Counting",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 200472,
+          "version": "5438bad22b7e"
+        }
+      ]
+    },
+    {
+      "id": "five-fat-pumpkins",
+      "title": "Five Fat Pumpkins",
+      "cloth": "#b8503a",
+      "order": 25,
+      "kind": "Counting",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 188968,
+          "version": "4206034c5efb"
+        }
+      ]
+    },
+    {
+      "id": "count-the-clouds",
+      "title": "Count the Clouds",
+      "cloth": "#c98a3a",
+      "order": 26,
+      "kind": "Counting",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 175528,
+          "version": "5920b147a89a"
+        }
+      ]
+    },
+    {
+      "id": "twelve-busy-bees",
+      "title": "Twelve Busy Bees",
+      "cloth": "#b8503a",
+      "order": 27,
+      "kind": "Counting",
+      "ages": "0-3",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 282696,
+          "version": "dd6e32428e38"
+        }
+      ]
+    },
+    {
+      "id": "how-snails-sleep",
+      "title": "How Snails Sleep",
+      "cloth": "#5f7a6e",
+      "order": 28,
+      "kind": "Non-fiction",
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 215100,
+          "version": "f4709b7a7394"
+        }
+      ]
+    },
+    {
+      "id": "diggers-at-work",
+      "title": "Diggers at Work",
+      "cloth": "#7a9a8c",
+      "order": 29,
+      "kind": "Non-fiction",
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 211856,
+          "version": "603224e07bb0"
+        }
+      ]
+    },
+    {
+      "id": "inside-a-seed",
+      "title": "Inside a Seed",
+      "cloth": "#5f7a6e",
+      "order": 30,
+      "kind": "Non-fiction",
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 179972,
+          "version": "c14bbfb34541"
+        }
+      ]
+    },
+    {
+      "id": "where-rivers-go",
+      "title": "Where Rivers Go",
+      "cloth": "#7a9a8c",
+      "order": 31,
+      "kind": "Non-fiction",
+      "ages": "4-7",
+      "editions": [
+        {
+          "id": "cut-paper",
+          "label": "Cut paper",
+          "pages": 8,
+          "bytes": 186064,
+          "version": "c31f27b11213"
+        }
+      ]
+    }
+  ]
 }

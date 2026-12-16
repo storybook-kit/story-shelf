@@ -1,4 +1,5 @@
 import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, updateDoc, type Timestamp } from 'firebase/firestore';
+import { cleanText, FIELD_MAX, shelfFields } from './boxes';
 import { cleanDays, type SpecialDay } from './eggs';
 import { db } from './firebase';
 
@@ -51,29 +52,7 @@ export interface Book {
   ages?: string;
 }
 
-/** The limits on a book's shelf fields; firestore.rules and scripts/publish.ts check the same. */
-export const FIELD_MAX = { series: 60, kind: 40, ages: 10 } as const;
-
-/** A shelf field's text, trimmed, or undefined when it is empty, too long or not text. */
-export function cleanText(v: unknown, max: number): string | undefined {
-  if (typeof v !== 'string') return undefined;
-  const t = v.trim();
-  return t && t.length <= max ? t : undefined;
-}
-
-/** A book's series, number in it, kind and ages, only those set and valid. */
-export function shelfFields(d: Record<string, unknown>): Pick<Book, 'series' | 'seriesOrder' | 'kind' | 'ages'> {
-  const series = cleanText(d.series, FIELD_MAX.series);
-  const kind = cleanText(d.kind, FIELD_MAX.kind);
-  const ages = cleanText(d.ages, FIELD_MAX.ages);
-  const seriesOrder = typeof d.seriesOrder === 'number' && Number.isFinite(d.seriesOrder) ? d.seriesOrder : undefined;
-  return {
-    ...(series ? { series } : {}),
-    ...(seriesOrder !== undefined ? { seriesOrder } : {}),
-    ...(kind ? { kind } : {}),
-    ...(ages ? { ages } : {}),
-  };
-}
+export { cleanText, FIELD_MAX, shelfFields };
 
 export interface Grant {
   email: string;

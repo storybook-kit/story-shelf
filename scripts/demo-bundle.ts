@@ -5,10 +5,13 @@
  * asks you to say so with --invented.
  *
  *   bun scripts/demo-bundle.ts add --invented --book <id> --title "<title>" --edition <id> --label "<label>"
- *       [--cloth #rrggbb] [--shelf-order n] [--edition-rank n] [--replace] (--pdf proof.pdf | --images <dir>)
+ *       [--cloth #rrggbb] [--shelf-order n] [--edition-rank n] [--series "<name>" [--series-order n]]
+ *       [--kind "<kind>"] [--ages <ages>] [--replace] (--pdf proof.pdf | --images <dir>)
  *
  *   --shelf-order   where the book stands on the shelf (manifest `order`); the same for all its editions
  *   --edition-rank  which of the book's editions leads and opens by default, lowest first (manifest `rank`)
+ *   --series, --series-order, --kind, --ages
+ *                   the book's place on a large shelf (README "Reading"); the same for all its editions
  *   bun scripts/demo-bundle.ts remove --book <id> [--edition <id>] [--yes]
  *   bun scripts/demo-bundle.ts shelf        # check every bundle, then rebuild demo/shelf.json
  *
@@ -26,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { DEMO_FORMAT, manifestRefusal, type DemoManifest, type DemoShelf } from '../src/demo-format';
+import { DEMO_FORMAT, manifestRefusal, placeOf, placeRefusal, type DemoManifest, type DemoPlace, type DemoShelf } from '../src/demo-format';
 import { PAGE_PX, splitPlan } from '../src/spread';
 import { demoDir } from './demo-dir';
 
@@ -134,6 +137,11 @@ function add(a: Record<string, string>): void {
   if (!Number.isInteger(order)) fail('--shelf-order is a whole number');
   const rank = a['edition-rank'] === undefined ? undefined : Number(a['edition-rank']);
   if (rank !== undefined && !Number.isInteger(rank)) fail('--edition-rank is a whole number');
+  if (a['series-order'] !== undefined && !a['series-order'].trim()) fail('--series-order is a number');
+  const seriesOrder = a['series-order'] === undefined ? undefined : Number(a['series-order']);
+  const place: DemoPlace = placeOf({ series: a.series, seriesOrder, kind: a.kind, ages: a.ages });
+  const badPlace = placeRefusal(place);
+  if (badPlace) fail(badPlace);
   need('cwebp', 'webp');
   const out = join(ROOT, a.book!, a.edition!);
   if (existsSync(out) && !a.replace) fail(`${a.book}/${a.edition} exists; add --replace to make it again`);
@@ -158,7 +166,7 @@ function add(a: Record<string, string>): void {
       }
     }
     if (pages.length < 2) fail('a book needs at least a cover and a back cover');
-    const manifest: DemoManifest = { format: DEMO_FORMAT, book: a.book!, title: a.title!.trim(), cloth, order, edition: a.edition!, label: a.label!.trim(), ...(rank === undefined ? {} : { rank }), pages, size: PAGE_PX, bytes };
+    const manifest: DemoManifest = { format: DEMO_FORMAT, book: a.book!, title: a.title!.trim(), cloth, order, edition: a.edition!, label: a.label!.trim(), ...(rank === undefined ? {} : { rank }), ...place, pages, size: PAGE_PX, bytes };
     writeFileSync(join(staged, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
     checkEdition(staged, a.book!, a.edition!);
     rmSync(out, { recursive: true, force: true });
@@ -208,6 +216,8 @@ export function checkEdition(dir: string, book: string, edition: string): DemoMa
   if (!/^#[0-9a-fA-F]{6}$/.test(String(m.cloth))) fail(`${where}: cloth is #rrggbb`);
   if (!Number.isInteger(m.order)) fail(`${where}: order is a whole number`);
   if (m.rank !== undefined && !Number.isInteger(m.rank)) fail(`${where}: rank is a whole number`);
+  const badPlace = placeRefusal(m);
+  if (badPlace) fail(`${where}: ${badPlace}`);
   if (m.size !== PAGE_PX) fail(`${where}: size ${m.size}, expected ${PAGE_PX}`);
   if (!Array.isArray(m.pages) || m.pages.length < 2) fail(`${where}: a book needs at least a cover and a back cover`);
   let bytes = 0;
@@ -257,6 +267,7 @@ function shelf(): void {
     const first = editions[0]!;
     for (const m of editions) {
       if (m.title !== first.title || m.cloth !== first.cloth || m.order !== first.order) fail(`${book}: editions disagree on title, cloth or order`);
+      if (JSON.stringify(placeOf(m)) !== JSON.stringify(placeOf(first))) fail(`${book}: editions disagree on series, seriesOrder, kind or ages`);
       if (m.pages.length !== first.pages.length) fail(`${book}: editions disagree on the page count (${first.edition} ${first.pages.length}, ${m.edition} ${m.pages.length})`);
     }
     books.push({
@@ -264,6 +275,7 @@ function shelf(): void {
       title: first.title,
       cloth: first.cloth,
       order: first.order,
+      ...placeOf(first),
       editions: editions.map((m) => ({ id: m.edition, label: m.label, pages: m.pages.length, bytes: m.bytes, version: editionVersion(join(ROOT, book, m.edition), m) })),
     });
   }

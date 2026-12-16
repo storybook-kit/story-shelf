@@ -7,12 +7,10 @@ tablets and computers.
 This repository is the app, open source. A family's books never enter it: they live in the
 owner's Google Drive and reach a reader only through the page Worker, after sign-in and a
 per-book check. Each deployment keeps its own settings (`deploy.config.json`) outside this
-repository. Sample books for the demo go in `demo/`: invented only, and public by design. It holds
-none at the moment.
+repository. Sample books for the demo go in `demo/`: invented only, and public by design.
 
 **Try it:** https://storybook-kit.github.io/story-shelf/ is the demo-only site, with no sign-in. Its
-shelf is empty for now: the first sample books were withdrawn, and a free sampler book takes their
-place when it is ready.
+shelf holds picture books invented and drawn for the demo.
 
 ## How access works
 
@@ -134,10 +132,14 @@ grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish rout
 
 ## The demo
 
-`demo/` holds no books at the moment. The first sample books were withdrawn, and a free sampler book
-replaces them when it is ready; until then the demo shows an empty shelf. This section describes the
-demo as it works once `demo/` holds books. The browser tests do not use `demo/`: they read two
-invented fixture books in `e2e/fixtures/demo`, written by `bun scripts/demo-fixture.ts`.
+The books in `demo/` are short picture books in cut-paper shapes, written and drawn in this
+repository: `scripts/demo-art/books.ts` has their words and scenes, `scripts/demo-art/kit.ts` the
+characters and places. `bun scripts/demo-books.ts` draws them and bundles them into `demo/`; run it
+after a change there, look the pages over (`--sheets <folder>` writes a contact sheet per book) and
+commit `demo/`. `src/demo-books.test.ts` fails when `demo/` and the books' list differ. There are
+enough of them for the shelf to stand in box sets.
+
+The browser tests do not use `demo/`: they read two invented fixture books in `e2e/fixtures/demo`, written by `bun scripts/demo-fixture.ts`.
 `STORY_SHELF_DEMO_DIR=<folder>` points `demo-bundle.ts`, `dev-samples.ts` and `demo-site.ts` at
 another folder of bundles; it must exist, except for `demo-bundle.ts add`.
 
@@ -145,7 +147,7 @@ another folder of bundles; it must exist, except for `demo-bundle.ts add`.
 without signing in. It holds invented books only, made for the demo, and shows the whole app:
 
 - the shelf and the reader;
-- a book in several art editions, switched at the same page;
+- a book in several art editions, switched at the same page, when `demo/` has one;
 - Manage, where **Add a book** draws a PDF into pages in that tab only. Nothing is uploaded, and
   Drive and sharing are shown but cannot be used.
 
@@ -166,13 +168,14 @@ Bundles (format `story-shelf-demo/1`, `src/demo-format.ts`):
 | Path | What |
 |---|---|
 | `demo/shelf.json` | every book and its editions, each with a content hash; written by the script |
-| `demo/<book>/<edition>/manifest.json` | title, cloth, order, edition label, optional rank, the page list, total bytes |
+| `demo/<book>/<edition>/manifest.json` | title, cloth, order, edition label, optional rank, optional series, seriesOrder, kind and ages, the page list, total bytes |
 | `demo/<book>/<edition>/p000.webp` … | pages in reading order: cover, single pages, back cover |
 | `demo/_headers` | the headers the Worker sends: CORS, a day's cache, `noindex` |
 
 ```sh
 bun scripts/demo-bundle.ts add --invented --book <id> --title "<title>" --edition <id> --label "<label>" \
-  [--cloth #rrggbb] [--shelf-order n] [--edition-rank n] [--replace] (--pdf proof.pdf | --images <folder>)
+  [--cloth #rrggbb] [--shelf-order n] [--edition-rank n] [--series "<name>" [--series-order n]] \
+  [--kind "<kind>"] [--ages <ages>] [--replace] (--pdf proof.pdf | --images <folder>)
 bun scripts/demo-bundle.ts remove --book <id> [--edition <id>] [--yes]
 bun scripts/demo-bundle.ts shelf
 ```
@@ -188,11 +191,14 @@ bun scripts/demo-bundle.ts shelf
 - `--shelf-order` (the manifest's `order`) places the book on the shelf; every edition of a book
   carries the same one. `--edition-rank` (the manifest's optional `rank`) orders a book's editions:
   the lowest leads and opens by default, then unranked editions by id.
+- `--series`, `--series-order`, `--kind` and `--ages` place the book on a large shelf, with the same
+  meaning and limits as a published book's; every edition of a book carries the same ones.
 - Bundles made elsewhere in this format can be copied into `demo/` as they are. `shelf`
   checks every bundle before it writes `shelf.json`, since everything in that folder is published:
   pages `p000.webp` on in order, each a 1600 px square WebP; `bytes` matching the files; no file the
   manifest does not list; no manifest key the format does not define; and a book's editions agreeing
-  on title, cloth, order and page count.
+  on title, cloth, order, series, seriesOrder, kind,
+  ages and page count.
 - A manifest marked `preview` (an edition compiled with pages not yet signed or lettered) never
   ships: `shelf` refuses it in `demo/`, and `add --images` refuses a folder whose `manifest.json` has
   it.
@@ -324,7 +330,7 @@ One time, by the owner:
 | `src/publish.ts` | PDF to page images to Drive |
 | `worker/` | the page Worker |
 | `firestore.rules`, `rules-test/` | the rules and their emulator tests |
-| `scripts/` | deploy, publishing from page images (`publish.ts`), the demo-only site's build, local page and sample servers, the sample-book bundler, emulator seeding, owner bootstrap, icons |
+| `scripts/` | deploy, publishing from page images (`publish.ts`), the demo-only site's build, local page and sample servers, the demo's books (`demo-books.ts`, `demo-art/`) and their bundler, emulator seeding, owner bootstrap, icons |
 | `demo/`, `samples/` | the demo's invented sample books and the static Worker that serves them |
 
 ## License

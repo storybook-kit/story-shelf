@@ -1,3 +1,6 @@
+import { FIELD_MAX, shelfFields } from './boxes';
+import type { ArtEdition, Book } from './library';
+
 /**
  * The demo's sample-book bundles (README "The demo"), as scripts/demo-bundle.ts writes them and
  * the app reads them from the samples Worker (samples/wrangler.toml), which serves demo/:
@@ -8,7 +11,15 @@
  */
 export const DEMO_FORMAT = 'story-shelf-demo/1';
 
-export interface DemoManifest {
+/** Where a book stands on a large shelf (src/boxes.ts), each optional; the same in all its editions. */
+export interface DemoPlace {
+  series?: string;
+  seriesOrder?: number;
+  kind?: string;
+  ages?: string;
+}
+
+export interface DemoManifest extends DemoPlace {
   format: typeof DEMO_FORMAT;
   book: string;
   title: string;
@@ -30,18 +41,18 @@ export interface DemoManifest {
 
 export interface DemoShelf {
   format: typeof DEMO_FORMAT;
-  books: {
+  books: ({
     id: string;
     title: string;
     cloth: string;
     order: number;
     /** In rank order; the first is the default. `version` is a hash of the edition's files, for cache-busting URLs. */
     editions: { id: string; label: string; pages: number; bytes: number; version: string }[];
-  }[];
+  } & DemoPlace)[];
 }
 
 /** Every key a manifest may have: what scripts/demo-bundle.ts writes. */
-const MANIFEST_KEYS: ReadonlySet<string> = new Set<keyof DemoManifest>(['format', 'book', 'title', 'cloth', 'order', 'edition', 'label', 'rank', 'pages', 'size', 'bytes']);
+const MANIFEST_KEYS: ReadonlySet<string> = new Set<keyof DemoManifest>(['format', 'book', 'title', 'cloth', 'order', 'edition', 'label', 'rank', 'pages', 'size', 'bytes', 'series', 'seriesOrder', 'kind', 'ages']);
 
 /**
  * Why a manifest must not be published, or null. A preview (a bundle made with pages not yet signed
@@ -52,4 +63,30 @@ export function manifestRefusal(m: object): string | null {
   if ('preview' in m) return 'it is a preview (pages not signed or lettered), and a preview never ships';
   const extra = Object.keys(m).filter((k) => !MANIFEST_KEYS.has(k));
   return extra.length ? `keys this format does not define: ${extra.join(', ')}` : null;
+}
+
+/** A manifest's place on a large shelf: only the keys it has, always in the same order. */
+export function placeOf(m: DemoPlace): DemoPlace {
+  return {
+    ...(m.series === undefined ? {} : { series: m.series }),
+    ...(m.seriesOrder === undefined ? {} : { seriesOrder: m.seriesOrder }),
+    ...(m.kind === undefined ? {} : { kind: m.kind }),
+    ...(m.ages === undefined ? {} : { ages: m.ages }),
+  };
+}
+
+/** Why a place cannot be used, or null: the same limits as the family library's (firestore.rules). */
+export function placeRefusal(m: DemoPlace): string | null {
+  for (const [key, max] of Object.entries(FIELD_MAX) as [keyof typeof FIELD_MAX, number][]) {
+    const v: unknown = m[key];
+    if (v !== undefined && (typeof v !== 'string' || v !== v.trim() || !v || v.length > max)) return `${key} is 1 to ${max} characters, with no space at either end`;
+  }
+  if (m.seriesOrder !== undefined && !Number.isFinite(m.seriesOrder)) return 'seriesOrder is a number';
+  if (m.seriesOrder !== undefined && m.series === undefined) return 'seriesOrder needs a series';
+  return null;
+}
+
+/** A book on the sample shelf, from its entry in shelf.json and its editions, the leading one first. */
+export function demoBook(b: DemoShelf['books'][number], editions: ArtEdition[]): Book {
+  return { id: b.id, title: b.title, cloth: b.cloth, order: b.order, ...shelfFields({ ...b }), edition: editions[0]?.edition ?? null, ...(editions.length > 1 ? { editions } : {}) };
 }

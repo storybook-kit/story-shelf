@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "moss-goes-home",
+  "title": "Moss Goes Home",
+  "cloth": "#3f6474",
+  "order": 11,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "Moss the Badger",
+  "seriesOrder": 6,
+  "ages": "4-7",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 240054
+}
