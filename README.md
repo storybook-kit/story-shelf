@@ -197,7 +197,8 @@ bun scripts/demo-bundle.ts shelf
   checks every bundle before it writes `shelf.json`, since everything in that folder is published:
   pages `p000.webp` on in order, each a 1600 px square WebP; `bytes` matching the files; no file the
   manifest does not list; no manifest key the format does not define; and a book's editions agreeing
-  on title, cloth, order, series, kind, ages and page count.
+  on title, cloth, order, series, seriesOrder, kind,
+  ages and page count.
 - A manifest marked `preview` (an edition compiled with pages not yet signed or lettered) never
   ships: `shelf` refuses it in `demo/`, and `add --images` refuses a folder whose `manifest.json` has
   it.

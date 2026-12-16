@@ -1,6 +1,6 @@
 import { DEMO_URL } from './config';
-import { DEMO_FORMAT, type DemoManifest, type DemoShelf } from './demo-format';
-import { shelfFields, type ArtEdition, type Book, type Shelf } from './library';
+import { demoBook, DEMO_FORMAT, type DemoManifest, type DemoShelf } from './demo-format';
+import type { ArtEdition, Book, Shelf } from './library';
 
 /**
  * The demo: invented sample books anyone can open without signing in. They are static files on
@@ -33,7 +33,7 @@ export async function loadDemoShelf(): Promise<Shelf> {
           return { id: e.id, label: m.label, edition: { version: `${b.id}/${e.id}/${e.version}`, files: m.pages.map((p) => `${dir}/${p}${v}`), published: new Date(0), source: '', direct: true } };
         }),
       );
-      return { id: b.id, title: b.title, cloth: b.cloth, order: b.order, ...shelfFields({ ...b }), edition: editions[0]?.edition ?? null, ...(editions.length > 1 ? { editions } : {}) };
+      return demoBook(b, editions);
     }),
   );
   const books: Book[] = [];

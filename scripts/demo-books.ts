@@ -18,24 +18,29 @@ import { BOOKS } from './demo-art/books';
 const ROOT = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
 
+const USAGE = 'usage: bun scripts/demo-books.ts [--only <book id>] [--sheets <folder>]';
+
+/** Thrown, not exited, so the browser and the working folder are always cleaned up. */
 function fail(msg: string): never {
-  console.error(`demo-books: ${msg}`);
-  process.exit(2);
+  throw new Error(msg);
 }
 
-function option(name: string): string | undefined {
-  const i = args.indexOf(`--${name}`);
-  if (i < 0) return undefined;
-  const value = args[i + 1];
-  if (!value || value.startsWith('--')) fail(`--${name} needs a value`);
-  return value;
+function options(): { only?: string; sheets?: string } {
+  const out: { only?: string; sheets?: string } = {};
+  for (let i = 0; i < args.length; i += 2) {
+    const [flag, value] = [args[i]!, args[i + 1]];
+    if (flag !== '--only' && flag !== '--sheets') fail(`unexpected ${flag}\n${USAGE}`);
+    if (!value || value.startsWith('--')) fail(`${flag} needs a value\n${USAGE}`);
+    out[flag === '--only' ? 'only' : 'sheets'] = value;
+  }
+  return out;
 }
 
 export const idOf = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 async function main(): Promise<void> {
-  const only = option('only');
-  const sheets = option('sheets');
+  if (args.includes('--help')) return console.log(USAGE);
+  const { only, sheets } = options();
   if (only && !BOOKS.some((b) => idOf(b.title) === only)) fail(`no book ${only}`);
   if (sheets) mkdirSync(sheets, { recursive: true });
   const font = readFileSync(join(ROOT, 'node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2')).toString('base64');
@@ -64,7 +69,8 @@ async function main(): Promise<void> {
       const place = [...(book.series ? ['--series', book.series, '--series-order', String(book.seriesOrder)] : []), ...(book.kind ? ['--kind', book.kind] : []), '--ages', book.ages];
       const add = Bun.spawnSync(
         ['bun', 'scripts/demo-bundle.ts', 'add', '--invented', '--replace', '--book', id, '--title', book.title, '--edition', 'cut-paper', '--label', 'Cut paper', '--cloth', book.cloth, '--shelf-order', String(i + 1), ...place, '--images', dir],
-        { cwd: ROOT, stdout: 'pipe', stderr: 'inherit' },
+        // demo/ itself, whatever folder the shell's STORY_SHELF_DEMO_DIR names.
+        { cwd: ROOT, env: { ...process.env, STORY_SHELF_DEMO_DIR: join(ROOT, 'demo') }, stdout: 'pipe', stderr: 'inherit' },
       );
       if (add.exitCode !== 0) fail(`${id} was not bundled`);
       console.log(add.stdout.toString().split('\n')[0]);
@@ -75,4 +81,9 @@ async function main(): Promise<void> {
   }
 }
 
-if (import.meta.main) await main();
+if (import.meta.main) {
+  await main().catch((e: unknown) => {
+    console.error(`demo-books: ${e instanceof Error ? e.message : String(e)}`);
+    process.exitCode = 2;
+  });
+}

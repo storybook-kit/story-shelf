@@ -1,4 +1,5 @@
-import { FIELD_MAX } from './boxes';
+import { FIELD_MAX, shelfFields } from './boxes';
+import type { ArtEdition, Book } from './library';
 
 /**
  * The demo's sample-book bundles (README "The demo"), as scripts/demo-bundle.ts writes them and
@@ -83,4 +84,9 @@ export function placeRefusal(m: DemoPlace): string | null {
   if (m.seriesOrder !== undefined && !Number.isFinite(m.seriesOrder)) return 'seriesOrder is a number';
   if (m.seriesOrder !== undefined && m.series === undefined) return 'seriesOrder needs a series';
   return null;
+}
+
+/** A book on the sample shelf, from its entry in shelf.json and its editions, the leading one first. */
+export function demoBook(b: DemoShelf['books'][number], editions: ArtEdition[]): Book {
+  return { id: b.id, title: b.title, cloth: b.cloth, order: b.order, ...shelfFields({ ...b }), edition: editions[0]?.edition ?? null, ...(editions.length > 1 ? { editions } : {}) };
 }

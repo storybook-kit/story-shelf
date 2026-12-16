@@ -137,8 +137,9 @@ function add(a: Record<string, string>): void {
   if (!Number.isInteger(order)) fail('--shelf-order is a whole number');
   const rank = a['edition-rank'] === undefined ? undefined : Number(a['edition-rank']);
   if (rank !== undefined && !Number.isInteger(rank)) fail('--edition-rank is a whole number');
+  if (a['series-order'] !== undefined && !a['series-order'].trim()) fail('--series-order is a number');
   const seriesOrder = a['series-order'] === undefined ? undefined : Number(a['series-order']);
-  const place: DemoPlace = { ...(a.series ? { series: a.series } : {}), ...(seriesOrder === undefined ? {} : { seriesOrder }), ...(a.kind ? { kind: a.kind } : {}), ...(a.ages ? { ages: a.ages } : {}) };
+  const place: DemoPlace = placeOf({ series: a.series, seriesOrder, kind: a.kind, ages: a.ages });
   const badPlace = placeRefusal(place);
   if (badPlace) fail(badPlace);
   need('cwebp', 'webp');
