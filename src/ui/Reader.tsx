@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_PREFIX } from '../config';
 import { addDwell, countOpening, favouritePage, findEgg, isNightScene, occasionFor, readRecord, tapCounter, type ReadingRecord } from '../eggs';
-import { clampTurned, faces, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder, bookShift } from '../flip';
+import { clampTurned, faces, finishedAt, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder, bookShift } from '../flip';
 import type { Book } from '../library';
 import { bookPageUrl, PageError } from '../pages';
 import { prefersReducedMotion, type Geometry } from './geometry';
@@ -297,12 +297,14 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
   const last = lastTurn(pages, mode);
   // The book lands closed, on its cover; opening it goes to the saved place.
   const [turned, setTurned] = useState(0);
-  // Where opening the cover goes: the saved place, read as the book is opened.
+  // Where opening the cover goes: the saved place, read as the book is opened. A book read to
+  // its end starts over.
   const resumeAt = useCallback(() => {
     const saved = savedPage(book);
-    const t = saved === null ? 1 : clampTurned(turnedForPage(saved, mode), last);
+    if (saved === null || finishedAt(saved, pages)) return 1;
+    const t = clampTurned(turnedForPage(saved, mode), last);
     return t >= 1 && t < last ? t : 1;
-  }, [book, mode, last]);
+  }, [book, mode, last, pages]);
   const [moving, setMoving] = useState<{ from: number; to: number } | null>(null);
   const [closing, setClosing] = useState(false);
   const previousMode = useRef(mode);
@@ -348,6 +350,13 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
     },
     [last, resumeAt],
   );
+  // Start over, or read again from the back cover: the first page, whatever was saved.
+  const startOver = useCallback(() => {
+    const from = turnedRef.current;
+    if (from === 1 || last < 1) return;
+    setMoving({ from, to: 1 });
+    setTurned(1);
+  }, [last]);
 
   // An art edition with fewer pages keeps the reader inside the book.
   useEffect(() => {
@@ -643,10 +652,17 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
         </div>
       </div>
 
-      <div className="reading-foot">
-        <button className="dark-button" onClick={() => go(turned - 1)} disabled={turned <= 0 || closing} aria-label="Previous page">
-          Back
-        </button>
+      <div className={`reading-foot${turned === 0 && resumeAt() > 1 ? ' choosing' : ''}`}>
+        {/* On the cover of a book left part-way, Start over takes the place of a Back with nowhere to go. */}
+        {turned === 0 && resumeAt() > 1 ? (
+          <button className="dark-button" onClick={startOver} disabled={closing}>
+            Start over
+          </button>
+        ) : (
+          <button className="dark-button" onClick={() => go(turned - 1)} disabled={turned <= 0 || closing} aria-label="Previous page">
+            Back
+          </button>
+        )}
         <div className="page-label" aria-live="polite">
           {label}
         </div>
@@ -654,8 +670,12 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
           <button className="dark-button open" onClick={() => go(1)} disabled={closing}>
             {resumeAt() > 1 ? 'Continue reading' : 'Open the book'}
           </button>
+        ) : turned >= last && last > 0 ? (
+          <button className="dark-button open" onClick={startOver} disabled={closing}>
+            Read again
+          </button>
         ) : (
-          <button className="dark-button" onClick={() => go(turned + 1)} disabled={turned >= last || closing} aria-label="Next page">
+          <button className="dark-button" onClick={() => go(turned + 1)} disabled={closing} aria-label="Next page">
             Next
           </button>
         )}

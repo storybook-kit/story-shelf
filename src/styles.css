@@ -772,6 +772,17 @@ button {
   opacity: 0.85;
 }
 
+/* On the cover with two choices, the label "Cover" gives way to them; screen readers still hear it. */
+.reading-foot.choosing .page-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* The book in flight between the shelf and the reading room. */
 .lift-layer {
   position: fixed;

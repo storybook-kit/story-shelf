@@ -13,6 +13,62 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `${SHOTS}/${test.info().project.name}-demo-${name}.png` });
 }
 
+test('reading again: a finished book opens at the start; one left part-way offers both', async ({ page }, info) => {
+  const spread = info.project.name === 'desktop';
+  const first = spread ? 'Pages 1–2 of 6' : 'Page 1 of 6';
+  await page.goto('/sample');
+  const open = async () => {
+    await page.getByRole('button', { name: 'Open Otter Counts the Stars' }).click();
+    const reader = page.getByRole('dialog', { name: 'Otter Counts the Stars' });
+    await expect(reader.locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
+    return reader;
+  };
+  const close = async (reader: ReturnType<Page['getByRole']>) => {
+    await reader.getByRole('button', { name: 'Back to the shelf' }).click();
+    await expect(reader).toHaveCount(0, { timeout: 8000 });
+    await expect(page.locator('.lift-layer')).toHaveCount(0, { timeout: 5000 });
+  };
+
+  // Read to the back cover: Read again turns back to the first page.
+  let reader = await open();
+  await expect(reader.getByRole('button', { name: 'Start over' })).toHaveCount(0);
+  await reader.getByRole('button', { name: 'Open the book' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(first);
+  await page.keyboard.press('End');
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await expect(reader.getByRole('button', { name: 'Next page' })).toHaveCount(0);
+  await page.waitForTimeout(800);
+  await shot(page, 'reread-1-back-cover');
+  await reader.getByRole('button', { name: 'Read again' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(first);
+
+  // Left on the last page, the book opens at the start next time.
+  await page.keyboard.press('End');
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await page.keyboard.press('ArrowLeft');
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 5–6 of 6' : 'Page 6 of 6');
+  await close(reader);
+  reader = await open();
+  await expect(reader.getByRole('button', { name: 'Start over' })).toHaveCount(0);
+  await reader.getByRole('button', { name: 'Open the book' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(first);
+
+  // Left part-way, it offers both: Continue reading goes back there, Start over to the first page.
+  await page.keyboard.press('ArrowRight');
+  const middle = spread ? 'Pages 3–4 of 6' : 'Page 2 of 6';
+  await expect(reader.locator('.page-label')).toHaveText(middle);
+  await close(reader);
+  reader = await open();
+  await page.waitForTimeout(800);
+  await shot(page, 'reread-2-part-way');
+  await reader.getByRole('button', { name: 'Continue reading' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(middle);
+  await close(reader);
+  reader = await open();
+  await reader.getByRole('button', { name: 'Start over' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(first);
+});
+
 test('the sample library: no sign-in, sample books only, nothing reaches the family library', async ({ page }, info) => {
   // A family book exists; the sample library must never show it or ask for it.
   const seeded = await fetch(`${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/books/a-family-book`, {
@@ -173,7 +229,7 @@ test('curiosities: hidden delights in the sample library, none in the way of rea
   // Past the end: the back cover is the last place, and someone else was reading too.
   await page.keyboard.press('End');
   await expect(reader.locator('.page-label')).toHaveText('Back cover');
-  await expect(reader.getByRole('button', { name: 'Next page' })).toBeDisabled();
+  await expect(reader.getByRole('button', { name: 'Read again' })).toBeVisible();
   await page.keyboard.press('ArrowRight');
   await expect(reader.locator('.bookworm')).toContainText('The end! I read it too.');
   await expect(reader.locator('.page-label')).toHaveText('Back cover');

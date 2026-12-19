@@ -120,11 +120,13 @@ grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish rout
   on the device, not in the library. On a boxed shelf they get a box on the top shelf beside the
   face-out book, hidden while it is empty.
 - Tap a spine, or a cover in a tray: the book slides off the shelf and lands closed, on its cover.
-  Tap the cover or **Open the book** (**Continue reading** when there is a saved place) to open it.
+  Tap the cover or **Open the book** to open it. A book left part-way offers **Continue reading**,
+  which opens at the saved place, and **Start over**.
 - Turn pages by tapping the right or left side, swiping, the arrow keys, or Next and Back.
 - Wide screens show two-page spreads; a phone held upright shows one page at a time.
 - The app remembers each reader's place per book and edition, and the book last read stands
-  face-out on the shelf.
+  face-out on the shelf. A book read to its last page opens at the start next time, and the back
+  cover offers **Read again**.
 - With reduced motion set on the device, books open, pages change and boxes open without animation.
 - The shelf and the reader hide eight small curiosities for anyone who explores; none gets in the
   way of reading. [EASTER-EGGS.md](EASTER-EGGS.md) says where each one hides (spoilers). An owner

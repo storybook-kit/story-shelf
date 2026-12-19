@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { bookShift, faces, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder } from './flip';
+import { bookShift, faces, finishedAt, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder } from './flip';
 
 // A digital edition: a cover, 3 spreads cut into 6 pages, a back cover = 8 pages.
 const PAGES = 8;
@@ -55,5 +55,20 @@ describe('single', () => {
     expect(pageLabel(lastTurn(PAGES, 'single'), PAGES, 'single')).toBe('Back cover');
     expect(lastTurn(PAGES, 'spread')).toBe(4);
     expect(pageLabel(lastTurn(PAGES, 'spread'), PAGES, 'spread')).toBe('Back cover');
+  });
+});
+
+describe('finished', () => {
+  test('the last story page or the back cover finishes a book; any earlier page does not', () => {
+    // One page at a time: page 6 is the last story page, 7 the back cover.
+    expect(finishedAt(5, PAGES)).toBe(false);
+    expect(finishedAt(6, PAGES)).toBe(true);
+    expect(finishedAt(7, PAGES)).toBe(true);
+    // Spreads save the right-hand page: pages 5–6 save 6, pages 3–4 save 4.
+    expect(finishedAt(2 * 3, PAGES)).toBe(true);
+    expect(finishedAt(2 * 2, PAGES)).toBe(false);
+    // An odd count: 7 pages, story pages 1–5; the spread 5–6 saves 6.
+    expect(finishedAt(4, 7)).toBe(false);
+    expect(finishedAt(6, 7)).toBe(true);
   });
 });
