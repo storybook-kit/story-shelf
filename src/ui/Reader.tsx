@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { STORAGE_PREFIX } from '../config';
 import { addDwell, countOpening, favouritePage, findEgg, isNightScene, occasionFor, readRecord, tapCounter, type ReadingRecord } from '../eggs';
-import { clampTurned, faces, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder, bookShift } from '../flip';
+import { clampTurned, faces, finishedAt, isNear, lastTurn, leafCount, pageLabel, showing, stackOrder, bookShift } from '../flip';
 import type { Book } from '../library';
 import { bookPageUrl, PageError } from '../pages';
 import { prefersReducedMotion, type Geometry } from './geometry';
@@ -297,12 +297,14 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
   const last = lastTurn(pages, mode);
   // The book lands closed, on its cover; opening it goes to the saved place.
   const [turned, setTurned] = useState(0);
-  // Where opening the cover goes: the saved place, read as the book is opened.
+  // Where opening the cover goes: the saved place, read as the book is opened. A book read to
+  // its end starts over.
   const resumeAt = useCallback(() => {
     const saved = savedPage(book);
-    const t = saved === null ? 1 : clampTurned(turnedForPage(saved, mode), last);
+    if (saved === null || finishedAt(saved, pages)) return 1;
+    const t = clampTurned(turnedForPage(saved, mode), last);
     return t >= 1 && t < last ? t : 1;
-  }, [book, mode, last]);
+  }, [book, mode, last, pages]);
   const [moving, setMoving] = useState<{ from: number; to: number } | null>(null);
   const [closing, setClosing] = useState(false);
   const previousMode = useRef(mode);
@@ -320,6 +322,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
   const plateOpen = useRef(false);
   plateOpen.current = plate !== false;
   const stage = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   // Closed, the bookplate gives focus back to the book rather than dropping it on the page.
   const closePlate = useCallback(() => {
     setPlate(false);
@@ -348,6 +351,23 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
     },
     [last, resumeAt],
   );
+  // Start over, or read again from the back cover: the first page, whatever was saved.
+  const startOver = useCallback(() => {
+    const from = turnedRef.current;
+    if (from === 1 || last < 1) return;
+    setMoving({ from, to: 1 });
+    setTurned(1);
+  }, [last]);
+
+  // The reader takes focus when it opens, so the keys reach it rather than the shelf behind it.
+  useEffect(() => {
+    stage.current?.focus({ preventScroll: true });
+  }, []);
+  // A focused button that gave way to another (Next to Read again, Start over to Back) leaves focus
+  // on the page; it goes back to the book.
+  useEffect(() => {
+    if (!closing && document.activeElement === document.body) stage.current?.focus({ preventScroll: true });
+  }, [turned, closing]);
 
   // An art edition with fewer pages keeps the reader inside the book.
   useEffect(() => {
@@ -370,12 +390,13 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
     return () => clearTimeout(t);
   }, [moving]);
 
-  // Remember the place (not the cover or the back cover).
+  // Remember the place (not the cover). The back cover is kept too, so a book read to its end
+  // opens at the start (finishedAt) however the reader got there.
   useEffect(() => {
-    if (closing || !book.edition || turned === 0 || turned >= last) return;
-    const page = mode === 'spread' ? 2 * turned : turned;
+    if (closing || !book.edition || turned === 0) return;
+    const page = Math.min(mode === 'spread' ? 2 * turned : turned, pages - 1);
     localStorage.setItem(savedKey(book.id), JSON.stringify({ v: book.edition.version, page }));
-  }, [turned, closing, book, mode, last]);
+  }, [turned, closing, book, mode, pages]);
 
   // The bookplate's record: one opening, and the time spent on each story page, on this device.
   const counted = useRef(false);
@@ -455,6 +476,8 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
       if (closing) return;
       if (e.key === 'Escape') return plateOpen.current ? closePlate() : close();
       if (plateOpen.current) return;
+      // Space on a focused control in the reader presses that control (Start over, Read again), not Next.
+      if (e.key === ' ' && e.target instanceof Element && root.current?.contains(e.target) && e.target.closest('button, select, input, textarea, a')) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') (e.preventDefault(), go(turnedRef.current + 1));
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') (e.preventDefault(), go(turnedRef.current - 1));
       else if (e.key === 'Home') go(1);
@@ -546,7 +569,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
   };
 
   return (
-    <div className={`reading${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={book.title}>
+    <div ref={root} className={`reading${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={book.title}>
       <div className="reading-bar">
         <button className="dark-button back" onClick={close} aria-label="Back to the shelf">
           <span className="back-long">Back to the shelf</span>
@@ -643,19 +666,31 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
         </div>
       </div>
 
-      <div className="reading-foot">
-        <button className="dark-button" onClick={() => go(turned - 1)} disabled={turned <= 0 || closing} aria-label="Previous page">
-          Back
-        </button>
+      <div className={`reading-foot${turned === 0 && resumeAt() > 1 ? ' choosing' : ''}`}>
+        {/* On the cover of a book left part-way, Start over takes the place of a Back with nowhere to go. */}
+        {turned === 0 && resumeAt() > 1 ? (
+          <button key="start-over" className="dark-button" onClick={startOver} disabled={closing}>
+            Start over
+          </button>
+        ) : (
+          <button key="back" className="dark-button" onClick={() => go(turned - 1)} disabled={turned <= 0 || closing} aria-label="Previous page">
+            Back
+          </button>
+        )}
         <div className="page-label" aria-live="polite">
           {label}
         </div>
         {turned === 0 ? (
-          <button className="dark-button open" onClick={() => go(1)} disabled={closing}>
+          <button key="open" className="dark-button open" onClick={() => go(1)} disabled={closing}>
             {resumeAt() > 1 ? 'Continue reading' : 'Open the book'}
           </button>
+        ) : turned >= last && last > 0 ? (
+          // Not until the turn to the back cover has finished, so a double tap on Next does not restart the book.
+          <button key="read-again" className="dark-button open" onClick={startOver} disabled={closing || !!moving}>
+            Read again
+          </button>
         ) : (
-          <button className="dark-button" onClick={() => go(turned + 1)} disabled={turned >= last || closing} aria-label="Next page">
+          <button key="next" className="dark-button" onClick={() => go(turned + 1)} disabled={closing} aria-label="Next page">
             Next
           </button>
         )}

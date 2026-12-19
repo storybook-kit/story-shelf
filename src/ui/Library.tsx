@@ -135,8 +135,27 @@ export function Library({ user, demo, onLeave }: { user: User | null; demo?: boo
     return () => window.removeEventListener('keydown', on);
   }, [openBox, phase.kind, managing, closeBox]);
 
+  // Back on the shelf, focus returns to the closed book, as it does to a closed box: the reader
+  // held it while open. Looked up by id, since the book may now stand face-out.
+  const closedBook = useRef<string | null>(null);
+  useEffect(() => {
+    const id = closedBook.current;
+    if (phase.kind !== 'shelf' || !id) return;
+    closedBook.current = null;
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      const sel = CSS.escape(id);
+      const target =
+        document.querySelector<HTMLElement>(`.faceout[data-book-cover="${sel}"]`) ??
+        document.querySelector<HTMLElement>(`[data-book-cover="${sel}"]`) ??
+        document.querySelector<HTMLElement>(`[data-book="${sel}"]`);
+      target?.focus({ preventScroll: true });
+    });
+  }, [phase.kind]);
+
   const closed = () => {
     if (phase.kind !== 'reading') return;
+    closedBook.current = phase.book.id;
     setLastId(phase.book.id);
     if (!phase.flew) return setPhase({ kind: 'shelf' });
     // Back to where it stands now: a spine, or the face-out place if it is the featured book.
