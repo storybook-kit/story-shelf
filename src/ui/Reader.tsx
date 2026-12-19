@@ -379,12 +379,13 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
     return () => clearTimeout(t);
   }, [moving]);
 
-  // Remember the place (not the cover or the back cover).
+  // Remember the place (not the cover). The back cover is kept too, so a book read to its end
+  // opens at the start (finishedAt) however the reader got there.
   useEffect(() => {
-    if (closing || !book.edition || turned === 0 || turned >= last) return;
-    const page = mode === 'spread' ? 2 * turned : turned;
+    if (closing || !book.edition || turned === 0) return;
+    const page = Math.min(mode === 'spread' ? 2 * turned : turned, pages - 1);
     localStorage.setItem(savedKey(book.id), JSON.stringify({ v: book.edition.version, page }));
-  }, [turned, closing, book, mode, last]);
+  }, [turned, closing, book, mode, pages]);
 
   // The bookplate's record: one opening, and the time spent on each story page, on this device.
   const counted = useRef(false);
@@ -464,6 +465,8 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
       if (closing) return;
       if (e.key === 'Escape') return plateOpen.current ? closePlate() : close();
       if (plateOpen.current) return;
+      // Space on a focused button presses that button (Start over, Read again), not Next.
+      if (e.key === ' ' && e.target instanceof Element && e.target.closest('button, select, input, textarea, a')) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') (e.preventDefault(), go(turnedRef.current + 1));
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') (e.preventDefault(), go(turnedRef.current - 1));
       else if (e.key === 'Home') go(1);

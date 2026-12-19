@@ -67,6 +67,31 @@ test('reading again: a finished book opens at the start; one left part-way offer
   reader = await open();
   await reader.getByRole('button', { name: 'Start over' }).click();
   await expect(reader.locator('.page-label')).toHaveText(first);
+
+  // Jumping from part-way straight to the back cover also finishes the book.
+  await page.keyboard.press('ArrowRight');
+  await expect(reader.locator('.page-label')).toHaveText(middle);
+  await page.keyboard.press('End');
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await close(reader);
+  reader = await open();
+  await expect(reader.getByRole('button', { name: 'Start over' })).toHaveCount(0);
+  await reader.getByRole('button', { name: 'Open the book' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(first);
+
+  // From the keyboard, Space presses the focused button rather than turning the page.
+  await page.keyboard.press('ArrowRight');
+  await close(reader);
+  reader = await open();
+  await reader.getByRole('button', { name: 'Start over' }).focus();
+  await page.keyboard.press(' ');
+  await expect(reader.locator('.page-label')).toHaveText(first);
+  await page.keyboard.press('End');
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await reader.getByRole('button', { name: 'Read again' }).focus();
+  await page.keyboard.press(' ');
+  await expect(reader.locator('.page-label')).toHaveText(first);
+  await expect(reader.locator('.bookworm')).toHaveCount(0);
 });
 
 test('the sample library: no sign-in, sample books only, nothing reaches the family library', async ({ page }, info) => {
