@@ -131,6 +131,11 @@ test('reading again: a finished book opens at the start; one left part-way offer
   await page.waitForTimeout(900);
   await page.keyboard.press(' ');
   await expect(reader.locator('.page-label')).toHaveText(middle);
+
+  // Escape closes it, and focus is back on the book on the shelf.
+  await page.keyboard.press('Escape');
+  await expect(reader).toHaveCount(0, { timeout: 8000 });
+  await expect(page.locator('.faceout[data-book-cover="otter-counts-the-stars"]')).toBeFocused({ timeout: 5000 });
 });
 
 test('the sample library: no sign-in, sample books only, nothing reaches the family library', async ({ page }, info) => {
