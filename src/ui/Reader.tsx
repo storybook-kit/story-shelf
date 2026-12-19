@@ -322,6 +322,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
   const plateOpen = useRef(false);
   plateOpen.current = plate !== false;
   const stage = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   // Closed, the bookplate gives focus back to the book rather than dropping it on the page.
   const closePlate = useCallback(() => {
     setPlate(false);
@@ -357,6 +358,16 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
     setMoving({ from, to: 1 });
     setTurned(1);
   }, [last]);
+
+  // The reader takes focus when it opens, so the keys reach it rather than the shelf behind it.
+  useEffect(() => {
+    stage.current?.focus({ preventScroll: true });
+  }, []);
+  // A focused button that gave way to another (Next to Read again, Start over to Back) leaves focus
+  // on the page; it goes back to the book.
+  useEffect(() => {
+    if (!closing && document.activeElement === document.body) stage.current?.focus({ preventScroll: true });
+  }, [turned, closing]);
 
   // An art edition with fewer pages keeps the reader inside the book.
   useEffect(() => {
@@ -465,8 +476,8 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
       if (closing) return;
       if (e.key === 'Escape') return plateOpen.current ? closePlate() : close();
       if (plateOpen.current) return;
-      // Space on a focused button presses that button (Start over, Read again), not Next.
-      if (e.key === ' ' && e.target instanceof Element && e.target.closest('button, select, input, textarea, a')) return;
+      // Space on a focused control in the reader presses that control (Start over, Read again), not Next.
+      if (e.key === ' ' && e.target instanceof Element && root.current?.contains(e.target) && e.target.closest('button, select, input, textarea, a')) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') (e.preventDefault(), go(turnedRef.current + 1));
       else if (e.key === 'ArrowLeft' || e.key === 'PageUp') (e.preventDefault(), go(turnedRef.current - 1));
       else if (e.key === 'Home') go(1);
@@ -558,7 +569,7 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
   };
 
   return (
-    <div className={`reading${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={book.title}>
+    <div ref={root} className={`reading${closing ? ' closing' : ''}`} role="dialog" aria-modal="true" aria-label={book.title}>
       <div className="reading-bar">
         <button className="dark-button back" onClick={close} aria-label="Back to the shelf">
           <span className="back-long">Back to the shelf</span>
@@ -658,11 +669,11 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
       <div className={`reading-foot${turned === 0 && resumeAt() > 1 ? ' choosing' : ''}`}>
         {/* On the cover of a book left part-way, Start over takes the place of a Back with nowhere to go. */}
         {turned === 0 && resumeAt() > 1 ? (
-          <button className="dark-button" onClick={startOver} disabled={closing}>
+          <button key="start-over" className="dark-button" onClick={startOver} disabled={closing}>
             Start over
           </button>
         ) : (
-          <button className="dark-button" onClick={() => go(turned - 1)} disabled={turned <= 0 || closing} aria-label="Previous page">
+          <button key="back" className="dark-button" onClick={() => go(turned - 1)} disabled={turned <= 0 || closing} aria-label="Previous page">
             Back
           </button>
         )}
@@ -670,15 +681,16 @@ export function Reader({ book: given, geometry, cover: givenCover, onClosed, rea
           {label}
         </div>
         {turned === 0 ? (
-          <button className="dark-button open" onClick={() => go(1)} disabled={closing}>
+          <button key="open" className="dark-button open" onClick={() => go(1)} disabled={closing}>
             {resumeAt() > 1 ? 'Continue reading' : 'Open the book'}
           </button>
         ) : turned >= last && last > 0 ? (
-          <button className="dark-button open" onClick={startOver} disabled={closing}>
+          // Not until the turn to the back cover has finished, so a double tap on Next does not restart the book.
+          <button key="read-again" className="dark-button open" onClick={startOver} disabled={closing || !!moving}>
             Read again
           </button>
         ) : (
-          <button className="dark-button" onClick={() => go(turned + 1)} disabled={closing} aria-label="Next page">
+          <button key="next" className="dark-button" onClick={() => go(turned + 1)} disabled={closing} aria-label="Next page">
             Next
           </button>
         )}

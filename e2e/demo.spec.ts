@@ -88,10 +88,49 @@ test('reading again: a finished book opens at the start; one left part-way offer
   await expect(reader.locator('.page-label')).toHaveText(first);
   await page.keyboard.press('End');
   await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  // Read again waits for the turn to the back cover to finish.
+  await expect(reader.getByRole('button', { name: 'Read again' })).toBeEnabled();
   await reader.getByRole('button', { name: 'Read again' }).focus();
   await page.keyboard.press(' ');
   await expect(reader.locator('.page-label')).toHaveText(first);
   await expect(reader.locator('.bookworm')).toHaveCount(0);
+
+  // After Start over, Space reads on rather than pressing the Back that took its place.
+  await page.keyboard.press('ArrowRight');
+  await close(reader);
+  reader = await open();
+  await reader.getByRole('button', { name: 'Start over' }).click();
+  await expect(reader.locator('.page-label')).toHaveText(first);
+  await page.waitForTimeout(900);
+  await page.keyboard.press(' ');
+  await expect(reader.locator('.page-label')).toHaveText(middle);
+
+  // Pressing Enter on Next to the end and once more stays on the back cover.
+  await page.keyboard.press('Home');
+  await expect(reader.locator('.page-label')).toHaveText(first);
+  await page.waitForTimeout(900);
+  await reader.getByRole('button', { name: 'Next page' }).focus();
+  for (let i = 0; i < 6 && (await reader.locator('.page-label').textContent()) !== 'Back cover'; i++) {
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(900);
+  }
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(900);
+  await expect(reader.locator('.page-label')).toHaveText('Back cover');
+  await close(reader);
+
+  // Opened from the keyboard, Space opens the book and turns its pages.
+  await page.getByRole('button', { name: 'Open Otter Counts the Stars' }).focus();
+  await page.keyboard.press('Enter');
+  reader = page.getByRole('dialog', { name: 'Otter Counts the Stars' });
+  await expect(reader.locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
+  await page.waitForTimeout(800);
+  await page.keyboard.press(' ');
+  await expect(reader.locator('.page-label')).toHaveText(first);
+  await page.waitForTimeout(900);
+  await page.keyboard.press(' ');
+  await expect(reader.locator('.page-label')).toHaveText(middle);
 });
 
 test('the sample library: no sign-in, sample books only, nothing reaches the family library', async ({ page }, info) => {
