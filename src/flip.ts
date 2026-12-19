@@ -58,6 +58,12 @@ export function pageLabel(turned: number, pages: number, mode: Mode): string {
   return `Page ${shown[0]} of ${pages - 2}`;
 }
 
+/**
+ * Whether a saved page reaches the end of the book: the last story page or the back cover. A place
+ * is saved as the page itself, or a spread's right-hand page. A finished book opens at the start.
+ */
+export const finishedAt = (page: number, pages: number) => page >= pages - 2;
+
 export const clampTurned = (n: number, count: number) => Math.max(0, Math.min(count, Math.round(n)));
 
 /**

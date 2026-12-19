@@ -161,6 +161,9 @@ test('the library: owner publishes and shares, readers see only their books', as
   await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 5–6 of 6' : 'Page 3 of 6');
   await cousin.waitForTimeout(1000);
   await shot(cousin, '5-turned');
+  // Left part-way, one page back from the end.
+  await cousin.keyboard.press('ArrowLeft');
+  await expect(reader.locator('.page-label')).toHaveText(spread ? 'Pages 3–4 of 6' : 'Page 2 of 6');
 
   await reader.getByRole('button', { name: 'Back to the shelf' }).click();
   await expect(reader).toHaveCount(0, { timeout: 8000 });
@@ -172,7 +175,7 @@ test('the library: owner publishes and shares, readers see only their books', as
   await cousin.getByRole('button', { name: 'Open A Song for the Garden' }).click();
   await expect(cousin.getByRole('dialog').locator('.page-label')).toHaveText('Cover', { timeout: 10_000 });
   await cousin.getByRole('dialog').getByRole('button', { name: 'Continue reading' }).click();
-  await expect(cousin.getByRole('dialog').locator('.page-label')).toHaveText(spread ? 'Pages 5–6 of 6' : 'Page 3 of 6', { timeout: 10_000 });
+  await expect(cousin.getByRole('dialog').locator('.page-label')).toHaveText(spread ? 'Pages 3–4 of 6' : 'Page 2 of 6', { timeout: 10_000 });
   await cousinContext.close();
 
   // Someone not invited sees an empty shelf and no way in.
