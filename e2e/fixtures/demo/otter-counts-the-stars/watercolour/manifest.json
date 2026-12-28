@@ -1,0 +1,22 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "otter-counts-the-stars",
+  "title": "Otter Counts the Stars",
+  "cloth": "#3d5a80",
+  "order": 2,
+  "edition": "watercolour",
+  "label": "Watercolour edition",
+  "rank": 1,
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 111024
+}

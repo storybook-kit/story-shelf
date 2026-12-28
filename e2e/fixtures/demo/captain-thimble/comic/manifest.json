@@ -1,0 +1,60 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "captain-thimble",
+  "title": "Captain Thimble",
+  "cloth": "#8a3b32",
+  "order": 3,
+  "edition": "comic",
+  "label": "Comic",
+  "rank": 1,
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp"
+  ],
+  "size": 1600,
+  "trim": [
+    6,
+    9
+  ],
+  "panels": {
+    "p001.webp": [
+      [
+        0,
+        0,
+        1,
+        0.4
+      ],
+      [
+        0,
+        0.3,
+        1,
+        0.4
+      ],
+      [
+        0,
+        0.6,
+        1,
+        0.4
+      ]
+    ],
+    "p002.webp": [
+      [
+        0.04,
+        0.03,
+        0.92,
+        0.45
+      ],
+      [
+        0.04,
+        0.52,
+        0.92,
+        0.45
+      ]
+    ]
+  },
+  "bytes": 96620
+}

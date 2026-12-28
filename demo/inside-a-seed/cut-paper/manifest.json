@@ -1,0 +1,23 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "inside-a-seed",
+  "title": "Inside a Seed",
+  "cloth": "#5f7a6e",
+  "order": 30,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "kind": "Non-fiction",
+  "ages": "4-7",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 179972
+}

@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "juniper-hops-in-the-snow",
+  "title": "Juniper Hops in the Snow",
+  "cloth": "#6f7f4f",
+  "order": 14,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "Juniper Hops",
+  "seriesOrder": 3,
+  "ages": "2-5",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 243568
+}

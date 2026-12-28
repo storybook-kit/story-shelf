@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "the-brass-kite-and-the-storm",
+  "title": "The Brass Kite and the Storm",
+  "cloth": "#b5835a",
+  "order": 18,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "The Brass Kite",
+  "seriesOrder": 3,
+  "ages": "4-7",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 244636
+}

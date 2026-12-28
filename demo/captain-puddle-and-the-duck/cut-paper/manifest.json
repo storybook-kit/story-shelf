@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "captain-puddle-and-the-duck",
+  "title": "Captain Puddle and the Duck",
+  "cloth": "#3d6f7a",
+  "order": 23,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "Captain Puddle",
+  "seriesOrder": 3,
+  "ages": "2-5",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 237606
+}

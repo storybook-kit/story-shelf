@@ -1,0 +1,626 @@
+/* The comics corner (ComicsCorner.tsx): ink lines, flat bright colour, bold lettering. */
+
+:root {
+  --ink-line: #17131f;
+  --comic: 'Bangers', 'Impact', sans-serif;
+}
+
+.ink-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 14px;
+  border: 3px solid var(--ink-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink-line);
+  box-shadow: 4px 4px 0 var(--ink-line);
+  font-family: var(--comic);
+  font-size: 20px;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    transform 90ms,
+    box-shadow 90ms;
+}
+
+.ink-button:active {
+  transform: translate(3px, 3px);
+  box-shadow: 1px 1px 0 var(--ink-line);
+}
+
+.ink-button:focus-visible,
+.comic:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 0;
+  box-shadow: 0 0 0 8px var(--ink-line);
+}
+
+/* The corner. */
+.corner {
+  --wall-ink: #17b6a4;
+  --dots: #0f9488;
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  background: var(--wall-ink);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow: hidden;
+  outline: none;
+  transition: background 250ms;
+  animation: corner-in 520ms cubic-bezier(0.3, 0.9, 0.3, 1) both;
+}
+
+.corner.on-page {
+  --wall-ink: #2b8fe0;
+  --dots: #1f74bd;
+}
+
+@keyframes corner-in {
+  from {
+    clip-path: circle(0 at var(--from-x) var(--from-y));
+  }
+  to {
+    clip-path: circle(150vmax at var(--from-x) var(--from-y));
+  }
+}
+
+.corner-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--dots) 32%, transparent 34%);
+  background-size: 16px 16px;
+  -webkit-mask-image: linear-gradient(200deg, transparent 40%, #000);
+  mask-image: linear-gradient(200deg, transparent 40%, #000);
+  opacity: 0.6;
+}
+
+.corner-bar,
+.corner-foot {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px clamp(14px, 3vw, 34px);
+}
+
+.corner-bar h2 {
+  margin: 0;
+  line-height: 0;
+  transform: rotate(-2deg);
+}
+
+.corner-bar h2 svg {
+  width: clamp(112px, 15vw, 168px);
+  overflow: visible;
+}
+
+.corner-bar h2 text {
+  font-family: var(--comic);
+  font-size: 50px;
+  letter-spacing: 0.04em;
+  fill: #ffd12e;
+  stroke: var(--ink-line);
+  stroke-width: 11px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+}
+
+.corner .back-short {
+  display: none;
+}
+
+.corner-foot {
+  justify-content: center;
+  gap: 22px;
+  padding-bottom: 20px;
+}
+
+.spin {
+  display: flex;
+  gap: 10px;
+}
+
+/* The wire rack. */
+.rack-area {
+  position: relative;
+  display: grid;
+  place-items: center;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  outline: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.rack-area:active {
+  cursor: grabbing;
+}
+
+.rack {
+  position: relative;
+  display: block;
+  width: 0;
+  perspective: 1200px;
+  perspective-origin: 50% 40%;
+}
+
+.rack-frame {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  overflow: visible;
+}
+
+.rack-frame .pole {
+  fill: #aab3bf;
+  stroke: var(--ink-line);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.rack-frame .ring,
+.rack-frame .ring-ink {
+  fill: none;
+  stroke: #cfd6df;
+  stroke-width: 4;
+}
+
+.rack-frame .ring-ink {
+  stroke: var(--ink-line);
+  stroke-width: 9;
+}
+
+.rack-turn {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 0;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.pocket {
+  position: absolute;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.comic {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.comic .cover {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.comic .cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  -webkit-user-drag: none;
+}
+
+.pocket .cover {
+  box-shadow: 0 0 0 3px var(--ink-line);
+  background: var(--cloth);
+}
+
+.comic .cover-title {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 8%;
+  background: var(--cloth);
+  color: #fff;
+  font-family: var(--comic);
+  font-size: 18px;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  text-align: center;
+  overflow: hidden;
+}
+
+.comic.away .cover {
+  visibility: hidden;
+}
+
+/* The pocket's front wire, over the foot of the cover. */
+.pocket .wire {
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  bottom: -7px;
+  height: 14%;
+  border: 4px solid #cfd6df;
+  border-radius: 3px 3px 6px 6px;
+  outline: 2px solid var(--ink-line);
+  box-shadow: inset 0 0 0 2px var(--ink-line);
+  pointer-events: none;
+}
+
+.pocket-shade {
+  position: absolute;
+  inset: -3px;
+  background: #0b1030;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* All the covers, as the panels of one page. */
+.comic-page-scroll {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  padding: 6px 14px 14px;
+}
+
+.comic-page {
+  display: grid;
+  grid-auto-flow: dense;
+  gap: 14px;
+  width: fit-content;
+  /* In the middle when there is room to spare; the shadow falls outside. */
+  margin: auto;
+  translate: -4px -2px;
+  padding: 13px;
+  list-style: none;
+  background: #fff;
+  border: 5px solid var(--ink-line);
+  box-shadow: 8px 8px 0 var(--ink-line);
+  animation: page-in 380ms cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+@keyframes page-in {
+  from {
+    transform: translateY(24px) rotate(-1.5deg);
+    opacity: 0;
+  }
+}
+
+.panel {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  min-width: 0;
+  background: #fff;
+  /* Outside the panel, so that a cover fills it to the edge. */
+  box-shadow: 0 0 0 4px var(--ink-line);
+}
+
+.comic-page:not(.few) > .panel:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+  aspect-ratio: auto;
+}
+
+.panel .cover img {
+  object-position: 50% 50%;
+}
+
+.fills {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.comic-page:not(.few) .fills {
+  aspect-ratio: 2 / 3;
+}
+
+.panel.fill {
+  aspect-ratio: auto;
+  background: radial-gradient(var(--dot) 32%, transparent 34%) 0 0 / 16px 16px var(--fill);
+}
+
+.fill.yellow {
+  --fill: #ffd12e;
+  --dot: #ff8a26;
+}
+
+.fill.pink {
+  --fill: #ff7fb0;
+  --dot: #f0433a;
+}
+
+.fill.teal {
+  --fill: #17b6a4;
+  --dot: #2b8fe0;
+}
+
+/* One or two comics: as large as the page has room for, whole. */
+.comic-page.few {
+  --cover: min(calc((var(--room) - 70px) / 1.5), 55vw);
+  grid-auto-flow: row;
+}
+
+.comic-page.few .panel:not(.fill) {
+  width: var(--cover);
+}
+
+.comic-page.few.of-1 {
+  grid-template-columns: auto calc(var(--cover) * 0.4);
+}
+
+.comic-page.few.of-2.wide {
+  --cover: min(calc((var(--room) - 70px) / 1.5), 36vw);
+  grid-template-columns: auto calc(var(--cover) * 0.3) auto;
+}
+
+.comic-page.few.of-2.tall {
+  --cover: min(calc((var(--room) - 80px) / 3), 50vw);
+  grid-template-columns: repeat(20, calc(var(--cover) * 0.085 - 14px));
+}
+
+.comic-page.few.of-2.tall > .panel {
+  grid-column: span 12;
+  width: auto;
+}
+
+.comic-page.few.of-2.tall > .fills {
+  grid-column: span 8;
+}
+
+/* A series on the rack or on the page of covers: its name, its volume's tab, and the way to its storybooks. */
+.rack-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.rack-view .rack-area {
+  flex: 1;
+  min-height: 0;
+}
+
+.rack-sign {
+  position: relative;
+  z-index: 1;
+  min-height: 72px;
+  padding: 0 14px 12px;
+}
+
+.series-sign {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+}
+
+.series-name {
+  margin: 0;
+  padding: 4px 12px 3px;
+  border: 3px solid var(--ink-line);
+  background: #ffe9a3;
+  color: var(--ink-line);
+  font-family: var(--comic);
+  font-size: clamp(17px, 2.2vw, 23px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.volume-tab {
+  display: inline-block;
+  padding: 4px 12px 3px;
+  border: 3px solid var(--ink-line);
+  border-radius: 0 0 9px 9px;
+  background: var(--volume);
+  color: var(--volume-ink);
+  font-family: var(--comic);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+}
+
+.volume-tab b {
+  margin-right: 6px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.to-storybooks {
+  height: 36px;
+  padding: 0 10px;
+  font-size: 17px;
+}
+
+.comic-series,
+.comic-volume {
+  display: grid;
+  gap: 12px;
+  align-content: center;
+}
+
+.comic-series + .comic-series,
+.comic-volume + .comic-volume {
+  margin-top: 26px;
+}
+
+.comic-volume h4 {
+  margin: 0;
+  line-height: 0;
+  text-align: center;
+}
+
+/* The small rack: below the stories on a small screen, beside them on a wide one. */
+.shelf-and-comics {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 32px;
+}
+
+.shelf-and-comics .bookcase-wrap {
+  margin-bottom: 28px;
+}
+
+.comics-stand {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.stand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 220ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.stand-sign {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 8px;
+  padding: 2px 14px 0;
+  border: 4px solid var(--ink-line);
+  border-radius: 8px;
+  background: #f0433a;
+  color: #fff;
+  font-family: var(--comic);
+  font-size: 26px;
+  letter-spacing: 0.06em;
+  text-shadow: 2px 2px 0 var(--ink-line);
+}
+
+.small .stand-sign {
+  margin-bottom: 4px;
+  font-size: 19px;
+  padding: 1px 10px 0;
+  border-width: 3px;
+}
+
+.comics-stand .cover-title {
+  font-size: 13px;
+}
+
+.stand-note {
+  font-family: var(--hand);
+  font-size: 24px;
+  line-height: 1.1;
+  color: var(--ink-soft);
+  text-align: left;
+}
+
+@media (hover: hover) {
+  .comics-stand:hover .stand {
+    transform: rotate(-1.5deg) scale(1.03);
+  }
+}
+
+@media (min-width: 900px) {
+  .shelf-and-comics {
+    flex-direction: row;
+    justify-content: center;
+    align-items: flex-end;
+    gap: 12px;
+    padding-inline: 24px;
+  }
+  .shelf-and-comics.boxed {
+    align-items: flex-start;
+  }
+  .shelf-and-comics .bookcase-wrap {
+    /* The rack stands next to the bookcase, and the two are centred together: the room the case
+       does not use (--slack, from Shelf.tsx) lies outside. */
+    flex: none;
+    width: min(1000px, calc(100vw - 300px));
+    margin-inline: calc(-1 * var(--slack, 0px)) 0;
+    margin-bottom: 48px;
+  }
+  .shelf-and-comics .bookcase {
+    margin-right: 0;
+  }
+  .shelf-and-comics .comics-stand {
+    flex: none;
+    margin: 0 0 40px;
+  }
+  .shelf-and-comics.boxed .comics-stand {
+    margin-top: clamp(24px, 6vh, 64px);
+  }
+}
+
+@media (max-width: 520px) {
+  .corner .back-long {
+    display: none;
+  }
+  .corner .back-short {
+    display: inline;
+  }
+}
+
+/* Reading a comic: the room is the corner's, not the wooden one. */
+.reading.comic-room {
+  background:
+    radial-gradient(rgba(10, 14, 48, 0.55) 32%, transparent 34%) 0 0 / 14px 14px,
+    #24306e;
+}
+
+.reading.comic-room .dark-button {
+  border: 2.5px solid var(--ink-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink-line);
+  box-shadow: 3px 3px 0 var(--ink-line);
+  font-family: var(--comic);
+  letter-spacing: 0.05em;
+}
+
+.reading.comic-room .dark-button[aria-pressed='true'],
+.reading.comic-room .dark-button.open {
+  background: #ffd12e;
+}
+
+.reading.comic-room .title-text,
+.reading.comic-room .page-label {
+  font-family: var(--comic);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corner,
+  .comic-page,
+  .stand,
+  .ink-button {
+    animation: none;
+    transition: none;
+  }
+}

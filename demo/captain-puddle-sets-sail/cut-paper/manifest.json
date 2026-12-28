@@ -1,0 +1,24 @@
+{
+  "format": "story-shelf-demo/1",
+  "book": "captain-puddle-sets-sail",
+  "title": "Captain Puddle Sets Sail",
+  "cloth": "#4b8f9a",
+  "order": 22,
+  "edition": "cut-paper",
+  "label": "Cut paper",
+  "series": "Captain Puddle",
+  "seriesOrder": 2,
+  "ages": "2-5",
+  "pages": [
+    "p000.webp",
+    "p001.webp",
+    "p002.webp",
+    "p003.webp",
+    "p004.webp",
+    "p005.webp",
+    "p006.webp",
+    "p007.webp"
+  ],
+  "size": 1600,
+  "bytes": 203696
+}

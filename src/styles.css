@@ -1,0 +1,2314 @@
+@import '@fontsource-variable/fraunces';
+@import '@fontsource/caveat/500.css';
+
+:root {
+  --wall: #f4ecdf;
+  --wall-deep: #e9dcc6;
+  --ink: #3b2a1e;
+  --ink-soft: #6d5643;
+  --paper: #fbf6ec;
+  --wood: #9a6a45;
+  --wood-dark: #6e4529;
+  --wood-light: #b98559;
+  --gilt: #d8b46a;
+  --accent: #8a4b2f;
+  --focus: #2f6f5e;
+  --serif: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
+  --hand: 'Caveat', 'Bradley Hand', cursive;
+  --turn: 900ms;
+  --ease-turn: cubic-bezier(0.645, 0.045, 0.355, 1);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  height: 100%;
+}
+
+body {
+  font-family: var(--serif);
+  color: var(--ink);
+  background: var(--wall);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* The room: a warm wall, lamp light from the upper left. */
+.room {
+  position: relative;
+  min-height: 100%;
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse 70% 55% at 18% 8%, rgba(255, 236, 196, 0.85), transparent 70%),
+    radial-gradient(ellipse 90% 70% at 50% 120%, rgba(110, 69, 41, 0.18), transparent 70%),
+    linear-gradient(180deg, var(--wall) 0%, var(--wall-deep) 100%);
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.room::after {
+  /* faint wallpaper texture */
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(110, 69, 41, 0.07) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+
+.topbar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px clamp(16px, 4vw, 48px) 0;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+}
+
+.brand .greeting {
+  font-family: var(--hand);
+  font-size: clamp(20px, 2.4vw, 24px);
+  color: var(--ink-soft);
+  margin-top: -2px;
+}
+
+.top-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.quiet-button {
+  appearance: none;
+  border: 1px solid rgba(59, 42, 30, 0.18);
+  background: rgba(251, 246, 236, 0.7);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 150ms, transform 150ms;
+  white-space: nowrap;
+}
+
+.quiet-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+
+.quiet-button:active {
+  transform: translateY(1px);
+}
+
+.primary-button {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 12px 24px;
+  font-size: 17px;
+  font-weight: 560;
+  background: var(--ink);
+  color: var(--paper);
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+}
+
+.primary-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* The bookcase. */
+.bookcase-wrap {
+  position: relative;
+  z-index: 1;
+  width: min(1100px, calc(100% - 32px));
+  margin: clamp(24px, 6vh, 64px) auto 48px;
+}
+
+.bookcase {
+  position: relative;
+  margin: 0 auto;
+  max-width: 100%;
+  padding: 0 clamp(10px, 2vw, 22px);
+  background: linear-gradient(90deg, var(--wood-dark), var(--wood) 2%, var(--wood) 98%, var(--wood-dark));
+  border-radius: 6px 6px 2px 2px;
+  box-shadow:
+    0 30px 60px -20px rgba(59, 42, 30, 0.45),
+    inset 0 2px 0 rgba(255, 255, 255, 0.15);
+}
+
+.bookcase::before {
+  /* the crown */
+  content: '';
+  position: absolute;
+  left: -10px;
+  right: -10px;
+  top: -16px;
+  height: 18px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--wood-light), var(--wood-dark));
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.25);
+}
+
+.shelf-row {
+  position: relative;
+  padding-top: 26px;
+}
+
+.shelf-back {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  justify-content: center;
+  min-height: calc(var(--spine-h) + 8px);
+  padding: 0 clamp(12px, 3vw, 36px);
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.38), rgba(0, 0, 0, 0.12) 30%, rgba(0, 0, 0, 0.2)),
+    repeating-linear-gradient(90deg, #7b5032 0 2px, #835639 2px 9px, #7a4e31 9px 11px, #85593b 11px 23px);
+  box-shadow: inset 0 12px 22px rgba(0, 0, 0, 0.35);
+}
+
+.board {
+  position: relative;
+  height: 22px;
+  margin: 0 calc(-1 * clamp(10px, 2vw, 22px));
+  background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood) 35%, var(--wood-dark) 100%);
+  box-shadow: 0 8px 14px -4px rgba(0, 0, 0, 0.45);
+  border-radius: 2px;
+}
+
+.board::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: rgba(255, 235, 200, 0.35);
+}
+
+/* A book standing on the shelf, spine out. */
+.spine {
+  --w: 52px;
+  position: relative;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  width: var(--w);
+  height: var(--spine-h);
+  border-radius: 3px 3px 1px 1px;
+  cursor: pointer;
+  color: var(--spine-ink, #fbf3e2);
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.32), rgba(255, 255, 255, 0.12) 18%, rgba(255, 255, 255, 0.04) 40%, rgba(0, 0, 0, 0.1) 75%, rgba(0, 0, 0, 0.35)),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+    var(--cloth);
+  box-shadow:
+    2px 0 3px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  transform-origin: 50% 100%;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 260ms,
+    opacity 200ms;
+}
+
+.spine:focus-visible {
+  transform: translateY(-8px);
+  box-shadow:
+    2px 6px 10px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+}
+
+.spine.leaning {
+  transform: rotate(-3.5deg) translateX(-2px);
+  transform-origin: 0% 100%;
+  margin-left: 6px;
+}
+
+.spine.leaning:focus-visible {
+  transform: rotate(-3.5deg) translateY(-8px);
+}
+
+.spine.away {
+  opacity: 0;
+  transform: translateY(-16px);
+  transition: none;
+}
+
+.spine .band {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  background: var(--gilt);
+  opacity: 0.85;
+  box-shadow: 0 5px 0 -0.5px var(--gilt);
+}
+
+.spine .band.top {
+  top: 14px;
+}
+
+.spine .band.bottom {
+  bottom: 22px;
+}
+
+.spine .title {
+  position: absolute;
+  inset: 34px 0 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  font-size: clamp(13px, 1.5vw, 16px);
+  font-weight: 560;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.spine .soon {
+  position: absolute;
+  bottom: 4px;
+  left: 0;
+  right: 0;
+  font-family: var(--hand);
+  font-size: 13px;
+  text-align: center;
+  opacity: 0.9;
+}
+
+/* A book standing face-out on a little easel. */
+.faceout {
+  position: relative;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin-left: 18px;
+  background: none;
+  cursor: pointer;
+  align-self: flex-end;
+  transition: transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.faceout:focus-visible {
+  transform: translateY(-6px) rotate(-1deg);
+}
+
+.faceout .cover {
+  display: block;
+  width: calc(var(--spine-h) * 0.9 * var(--aspect, 1));
+  height: calc(var(--spine-h) * 0.9);
+  border-radius: 2px 5px 5px 2px;
+  background: var(--cloth) center / cover no-repeat;
+  box-shadow:
+    inset 6px 0 8px -4px rgba(0, 0, 0, 0.35),
+    6px 8px 16px rgba(0, 0, 0, 0.35);
+  transform: perspective(800px) rotateX(4deg);
+  transform-origin: 50% 100%;
+}
+
+.faceout.away {
+  opacity: 0;
+}
+
+.faceout .label {
+  position: absolute;
+  top: -26px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: var(--hand);
+  font-size: 18px;
+  color: #f3e5cc;
+}
+
+/* Draft or Final: a paper slip on a cover, a word at the foot of a spine and by the reader's title. */
+.mark {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  z-index: 1;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.mark.draft {
+  background: #ffd76a;
+}
+
+/* On a storybook's cover it keeps clear of the title. */
+.faceout .mark,
+.tray-book .mark {
+  top: auto;
+  bottom: 6px;
+}
+
+.spine .mark {
+  top: auto;
+  bottom: 3px;
+  left: 50%;
+  padding: 1px 4px;
+  font-size: 11px;
+  transform: translateX(-50%);
+}
+
+.reading-bar .status {
+  font-size: 13px;
+  font-weight: 650;
+  color: #ffd76a;
+}
+
+/* The plant on the top shelf: a button, though it does not look like one (a curiosity). */
+.plant {
+  align-self: flex-end;
+  flex: none;
+  margin-right: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+  cursor: default;
+}
+
+.plant svg {
+  display: block;
+  overflow: visible;
+}
+
+@media (max-width: 520px) {
+  .reading-bar .dark-button.fullscreen {
+    display: none;
+  }
+  /* A narrow back button leaves the title room for its whole name. */
+  .reading-bar .back .back-long {
+    display: none;
+  }
+  .reading-bar .back .back-short {
+    display: inline-flex;
+  }
+  .reading-bar .back {
+    padding: 8px 14px 8px 10px;
+  }
+}
+
+.shelf-back.is-empty {
+  justify-content: flex-start;
+}
+
+/* Centred on the whole shelf, not on the space the plant leaves. */
+.empty-note {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  font-family: var(--hand);
+  font-size: 24px;
+  color: #f3e5cc;
+  padding: 24px;
+  text-align: center;
+  max-width: 34ch;
+}
+
+/* The reading room: dims the shelf and holds the open book. */
+.reading {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-rows: 56px minmax(0, 1fr) 72px;
+  grid-template-columns: minmax(0, 1fr);
+  /* Opaque: nothing of the shelf shows through, so the browser has no blur or blend to work out. */
+  background: radial-gradient(ellipse at 50% 45%, rgb(56, 38, 26), rgb(28, 19, 13));
+  animation: dim 500ms ease both;
+  color: var(--paper);
+  /* Swipes turn pages instead of panning; pinch-zoom stays, for reading small print. */
+  touch-action: pinch-zoom;
+  overscroll-behavior: contain;
+}
+
+.reading.closing {
+  animation: undim 500ms ease 700ms both;
+}
+
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes undim {
+  to {
+    opacity: 0;
+  }
+}
+
+/*
+ * The bar's row stays 56px, so the page keeps its place. A title on two lines, with an art edition
+ * under it, grows downwards over the room's empty space above the page, and stays above the stage
+ * so the edition stays in reach.
+ */
+.reading-bar {
+  --bar-button: 38px;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0 16px;
+  /* The buttons sit where centring them in the 56px row would put them. */
+  padding-top: calc(env(safe-area-inset-top) + (56px - var(--bar-button)) / 2);
+  gap: 12px;
+}
+
+.reading-bar .dark-button {
+  height: var(--bar-button);
+}
+
+.reading-bar .book-title {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--bar-button);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  font-size: 17px;
+  font-weight: 560;
+  line-height: 1.2;
+  opacity: 0.9;
+}
+
+/* The whole name, on up to two balanced lines; useTwoLineTitle steps the size down if needed. */
+.reading-bar .title-text {
+  display: block;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.reading-bar .back {
+  flex: none;
+}
+
+.reading-bar .back-short {
+  display: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.dark-button {
+  appearance: none;
+  border: 1px solid rgba(251, 246, 236, 0.25);
+  background: rgba(251, 246, 236, 0.08);
+  color: var(--paper);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 15px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* Hover only where there is a pointer that hovers: on a phone it sticks after a tap. */
+@media (hover: hover) {
+  .spine:hover {
+    transform: translateY(-8px);
+    box-shadow:
+      2px 6px 10px rgba(0, 0, 0, 0.3),
+      inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  }
+  .spine.leaning:hover {
+    transform: rotate(-3.5deg) translateY(-8px);
+  }
+  .faceout:hover {
+    transform: translateY(-6px) rotate(-1deg);
+  }
+  .dark-button:hover {
+    background: rgba(251, 246, 236, 0.16);
+  }
+  .quiet-button:hover {
+    background: var(--paper);
+  }
+}
+
+.spine,
+.faceout {
+  touch-action: manipulation;
+}
+
+.spine,
+.faceout,
+.stage {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.dark-button.open {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 560;
+}
+
+.dark-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  perspective: 2600px;
+  overflow: visible;
+}
+
+.book {
+  position: relative;
+  width: calc(var(--page) * var(--cols));
+  height: var(--page-h);
+  transform-style: preserve-3d;
+  transform: translateX(calc(var(--shift) * var(--page)));
+  transition: transform var(--turn) var(--ease-turn);
+}
+
+.book.instant,
+.book.instant .leaf {
+  transition: none !important;
+}
+
+.leaf {
+  position: absolute;
+  top: 0;
+  left: calc(var(--page) * (var(--cols) - 1));
+  width: var(--page);
+  height: var(--page-h);
+  transform-origin: 0% 50%;
+  transform-style: preserve-3d;
+  /* A leaf changes stacks halfway through its turn, as it passes upright. */
+  transition:
+    transform var(--turn) var(--ease-turn) var(--delay, 0ms),
+    z-index 0ms linear calc(var(--delay, 0ms) + var(--turn) / 2);
+}
+
+.leaf.turned {
+  transform: rotateY(-180deg);
+}
+
+.single .leaf.turned {
+  transform: rotateY(-160deg) translateX(-8%);
+  opacity: 0;
+  transition:
+    transform var(--turn) var(--ease-turn) var(--delay, 0ms),
+    z-index 0ms linear calc(var(--delay, 0ms) + var(--turn) / 2),
+    opacity calc(var(--turn) * 0.6) ease calc(var(--delay, 0ms) + var(--turn) * 0.4);
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.face.front {
+  border-radius: 0 3px 3px 0;
+}
+
+.face.back {
+  transform: rotateY(180deg);
+  border-radius: 3px 0 0 3px;
+}
+
+.face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+  -webkit-touch-callout: none;
+}
+
+/* the gutter: a soft fold where the pages meet the spine */
+.face.front::after,
+.face.back::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 9%;
+  pointer-events: none;
+}
+
+.face.front::after {
+  left: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.06) 40%, transparent);
+}
+
+.face.back::after {
+  right: 0;
+  background: linear-gradient(270deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.06) 40%, transparent);
+}
+
+.single .face.front::after {
+  width: 3%;
+}
+
+/* the cover has no gutter, and is cloth around the art */
+.face.cover::after {
+  display: none;
+}
+
+.face.cover {
+  box-shadow: inset 4px 0 6px -3px rgba(0, 0, 0, 0.35);
+}
+
+/* light falling across a leaf as it turns */
+.leaf .shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.25), transparent 60%);
+  backface-visibility: hidden;
+}
+
+.leaf.moving .shade {
+  animation: shade var(--turn) var(--ease-turn);
+}
+
+@keyframes shade {
+  50% {
+    opacity: 1;
+  }
+}
+
+.book-shadow {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -18px;
+  height: 24px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), transparent);
+  filter: blur(4px);
+  transform: translateZ(-1px);
+}
+
+/* A closed book's shadow lies under the one page showing. */
+.book.spread[data-at='cover'] .book-shadow {
+  left: 52%;
+}
+
+.book.spread[data-at='back'] .book-shadow {
+  right: 52%;
+}
+
+.page-loading {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, var(--paper) 30%, #f3ead8 50%, var(--paper) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+
+.page-problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  font-family: var(--hand);
+  font-size: 20px;
+  color: var(--ink-soft);
+}
+
+/* A comic one view at a time, over the open book and in place of it. */
+.panel-view {
+  position: absolute;
+  inset: 0 8px;
+  z-index: 3;
+  overflow: hidden;
+  animation: dim 250ms ease both;
+}
+
+.stage.guided .book {
+  /* Not read out either: the panel is what shows. */
+  visibility: hidden;
+}
+
+.panel-view img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  animation: dim 250ms ease both;
+}
+
+/* From one view of a page to the next, over the page. */
+.panel-view img.settled {
+  transition:
+    transform 450ms var(--ease-turn),
+    clip-path 450ms var(--ease-turn);
+}
+
+.panel-view.page-problem {
+  color: var(--paper);
+}
+
+.panel-wait {
+  position: absolute;
+  inset: 25% 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(251, 246, 236, 0.08) 50%, transparent 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+.bar-end {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+
+.dark-button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.tap-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  z-index: 3;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.tap-zone.prev {
+  left: 0;
+  cursor: w-resize;
+}
+
+.tap-zone.next {
+  right: 0;
+  cursor: e-resize;
+}
+
+.reading-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.page-label {
+  min-width: 11ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  opacity: 0.85;
+}
+
+/* On the cover with two choices, the label "Cover" gives way to them; screen readers still hear it. */
+.reading-foot.choosing .page-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The book in flight between the shelf and the reading room. */
+.lift-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  perspective: 2600px;
+}
+
+.lift {
+  position: absolute;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.lift > div {
+  position: absolute;
+  backface-visibility: hidden;
+}
+
+.lift .lift-cover {
+  inset: 0;
+  background: var(--cloth) center / cover no-repeat;
+  border-radius: 2px 4px 4px 2px;
+  box-shadow: inset 5px 0 8px -4px rgba(0, 0, 0, 0.4);
+}
+
+.lift .lift-spine {
+  top: 0;
+  height: 100%;
+  left: 0;
+  color: var(--spine-ink, #fbf3e2);
+  transform-origin: 0 50%;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.32), rgba(255, 255, 255, 0.12) 18%, rgba(255, 255, 255, 0.04) 40%, rgba(0, 0, 0, 0.1) 75%, rgba(0, 0, 0, 0.35)),
+    var(--cloth);
+}
+
+.lift .lift-edge {
+  top: 0;
+  height: 100%;
+  right: 0;
+  transform-origin: 100% 50%;
+  background: repeating-linear-gradient(90deg, #f2e9d6 0 1px, #e3d7bf 1px 2px);
+}
+
+.lift .lift-top {
+  left: 0;
+  width: 100%;
+  top: 0;
+  transform-origin: 50% 0;
+  background: repeating-linear-gradient(0deg, #f2e9d6 0 1px, #e3d7bf 1px 2px);
+}
+
+/* Sign-in */
+.welcome {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+}
+
+.welcome-card {
+  text-align: center;
+  max-width: 420px;
+}
+
+.welcome-card h1 {
+  font-size: clamp(40px, 8vw, 56px);
+  margin: 18px 0 4px;
+  font-weight: 560;
+  font-variation-settings: 'SOFT' 100, 'WONK' 1;
+}
+
+.welcome-card p {
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.welcome-card .hand {
+  font-family: var(--hand);
+  font-size: 26px;
+  color: var(--ink-soft);
+}
+
+.welcome-books {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 3px;
+  height: 120px;
+}
+
+.welcome-books span {
+  display: block;
+  width: 26px;
+  border-radius: 2px 2px 0 0;
+  box-shadow: inset -4px 0 6px rgba(0, 0, 0, 0.2);
+  animation: rise 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(14px);
+    opacity: 0;
+  }
+}
+
+.welcome-board {
+  height: 10px;
+  width: 200px;
+  margin: 0 auto;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--wood-light), var(--wood-dark));
+  box-shadow: 0 6px 10px -4px rgba(0, 0, 0, 0.4);
+}
+
+.error-line {
+  color: var(--accent);
+  font-size: 15px;
+  margin-top: 12px;
+}
+
+/* A sign-in link by email, for a reader without a Google account. */
+.email-way {
+  margin-top: 18px;
+}
+
+.email-way .link-button {
+  font-size: 16px;
+  color: var(--ink-soft);
+}
+
+.email-link {
+  display: grid;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.welcome-card .email-link p {
+  margin: 0;
+  font-size: 16px;
+}
+
+.email-link .field-label {
+  justify-self: start;
+  font-size: 15px;
+  font-weight: 560;
+  color: var(--ink);
+  margin-bottom: -6px;
+}
+
+.email-link .link-button {
+  justify-self: center;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+
+.email-link .field {
+  width: 100%;
+  font-size: 17px;
+  padding: 11px 14px;
+}
+
+.email-link .primary-button {
+  justify-self: center;
+}
+
+.welcome-card .error-line {
+  color: var(--accent);
+  font-size: 16px;
+}
+
+.welcome-card .sent-line {
+  font-size: 16px;
+  color: var(--ink);
+  margin-top: 14px;
+}
+
+/* Always there, so a screen reader hears what is written into them; no room taken while empty. */
+.welcome-card .sent-line:empty,
+.welcome-card .error-line:empty {
+  margin: 0;
+}
+
+/* Owners' sheet */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: rgba(28, 19, 13, 0.45);
+  display: flex;
+  justify-content: flex-end;
+  animation: dim 250ms ease both;
+}
+
+.sheet {
+  width: min(560px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  background: var(--paper);
+  padding: 24px clamp(16px, 4vw, 32px) 64px;
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.25);
+  animation: slide-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  font-size: 16px;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+
+.sheet h2 {
+  font-size: 26px;
+  margin: 0;
+  font-weight: 560;
+}
+
+.sheet h3 {
+  font-size: 19px;
+  margin: 32px 0 6px;
+  font-weight: 600;
+}
+
+.sheet .hint {
+  color: var(--ink-soft);
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 4px 0 12px;
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.row-card {
+  border: 1px solid rgba(59, 42, 30, 0.14);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 8px 0;
+  background: #fffdf8;
+}
+
+.row-card .line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 18px;
+  height: 28px;
+  border-radius: 2px;
+  flex: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.muted {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.field {
+  appearance: none;
+  font: inherit;
+  font-size: 16px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(59, 42, 30, 0.25);
+  background: #fff;
+  color: var(--ink);
+  min-width: 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 14px;
+  border: 1px solid rgba(59, 42, 30, 0.2);
+  background: #fff;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: var(--ink);
+}
+
+.link-button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 4px 6px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.progress {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(59, 42, 30, 0.12);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.progress > span {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  transition: width 200ms;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 60;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 15px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  animation: rise 250ms ease both;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --turn: 1ms;
+  }
+  .spine,
+  .faceout,
+  .reading,
+  .sheet,
+  .welcome-books span {
+    transition: none !important;
+    animation: none !important;
+  }
+  .single .leaf.turned {
+    transition: none;
+  }
+  .panel-view,
+  .panel-view img,
+  .panel-view img.settled,
+  .panel-wait {
+    transition: none;
+    animation: none;
+  }
+}
+
+.lift-spine .band {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: 5%;
+  height: 2px;
+  background: var(--gilt);
+  box-shadow: 0 5px 0 -0.5px var(--gilt);
+}
+
+.lift-spine .title {
+  position: absolute;
+  inset: 13% 0 15%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  font-weight: 560;
+  line-height: 1.1;
+  overflow: hidden;
+  text-align: center;
+}
+
+/* The art-edition switch, under the title of a book that has more than one. */
+.art-choice {
+  display: block;
+  margin-top: 2px;
+}
+
+.art-choice select {
+  appearance: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--paper);
+  background: rgba(251, 246, 236, 0.1);
+  border: 1px solid rgba(251, 246, 236, 0.25);
+  border-radius: 999px;
+  padding: 2px 12px;
+  cursor: pointer;
+}
+
+.art-choice option {
+  color: var(--ink);
+}
+
+/* The sample library's note under the bar. */
+.demo-note {
+  position: relative;
+  z-index: 2;
+  margin: 12px clamp(16px, 4vw, 48px) 0;
+  font-family: var(--hand);
+  font-size: 20px;
+  color: var(--ink-soft);
+}
+
+.demo-note a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.demo-way {
+  margin-top: 28px;
+}
+
+.demo-way .link-button {
+  font-size: 17px;
+  color: var(--ink-soft);
+}
+
+/* Curiosities (src/eggs.ts; EASTER-EGGS.md says where each hides). Nothing flashes, nothing gets in
+   the way of a page, and for a reader who asks for less motion nothing moves. */
+
+.plant .leaves {
+  transform-box: view-box;
+  transform-origin: 32px 60px;
+}
+
+.plant.sway .leaves {
+  animation: sway 900ms ease-in-out;
+}
+
+@keyframes sway {
+  25% {
+    transform: rotate(-5deg);
+  }
+  60% {
+    transform: rotate(4deg);
+  }
+  85% {
+    transform: rotate(-1.5deg);
+  }
+}
+
+.plant .flower {
+  transform-box: view-box;
+  transform-origin: 44px 15px;
+  animation: bloom 900ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.plant .stem {
+  animation: fade-in 600ms ease both;
+}
+
+@keyframes bloom {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.bookcase.hopping .spine,
+.bookcase.hopping .faceout {
+  animation: hop 560ms cubic-bezier(0.3, 0.7, 0.4, 1) calc(var(--i, 0) * 70ms) both;
+}
+
+@keyframes hop {
+  35% {
+    translate: 0 -22px;
+  }
+  60% {
+    translate: 0 0;
+  }
+  75% {
+    translate: 0 -6px;
+  }
+}
+
+/* Evening on the shelf: the lamp lit, the wall dark, a few stars. */
+.room.evening {
+  background:
+    radial-gradient(ellipse 38% 34% at 20% 14%, rgba(255, 196, 120, 0.3), transparent 72%),
+    radial-gradient(ellipse 90% 70% at 50% 120%, rgba(0, 0, 0, 0.35), transparent 70%),
+    linear-gradient(180deg, #2a2230 0%, #1d1820 100%);
+}
+
+.room.evening::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 260px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.4px 1.4px at 8% 22%, #f6e7c8 70%, transparent),
+    radial-gradient(1.2px 1.2px at 31% 9%, #f6e7c8 70%, transparent),
+    radial-gradient(1.6px 1.6px at 47% 26%, #f6e7c8 70%, transparent),
+    radial-gradient(1.1px 1.1px at 63% 12%, #f6e7c8 70%, transparent),
+    radial-gradient(1.5px 1.5px at 78% 30%, #f6e7c8 70%, transparent),
+    radial-gradient(1.2px 1.2px at 91% 15%, #f6e7c8 70%, transparent);
+  opacity: 0.8;
+}
+
+.room.evening .brand h1 {
+  color: #f6e7c8;
+}
+
+.room.evening .brand .greeting,
+.room.evening .demo-note,
+.room.evening .curiosities > .link-button {
+  color: #dcc7a6;
+}
+
+.room.evening .quiet-button {
+  color: #f6e7c8;
+  background: rgba(251, 246, 236, 0.08);
+  border-color: rgba(251, 246, 236, 0.28);
+}
+
+/* The usual green focus ring is too dark to see against the evening wall. */
+.room.evening :focus-visible {
+  outline-color: var(--gilt);
+}
+
+.room.evening .error-line {
+  color: #f2cbb9;
+}
+
+.room.evening .bookcase {
+  box-shadow:
+    0 30px 60px -20px rgba(0, 0, 0, 0.7),
+    0 0 140px rgba(255, 190, 110, 0.16);
+}
+
+/* A curiosity found: a note at the foot of the shelf, never in the way of a tap. While reading it
+   sits small in the gap between the title bar and the book. */
+.egg-note {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 70;
+  width: max-content;
+  max-width: min(94vw, 520px);
+  pointer-events: none;
+}
+
+body:has(.toast) .egg-note {
+  bottom: calc(env(safe-area-inset-bottom) + 80px);
+}
+
+body:has(.reading) .egg-note {
+  top: calc(env(safe-area-inset-top) + 58px);
+  bottom: auto;
+}
+
+.egg-note:not(.shown) {
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.egg-note.shown {
+  padding: 8px 16px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  animation: note-in 300ms ease both;
+}
+
+body:has(.reading) .egg-note.shown {
+  padding: 3px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+  box-shadow: none;
+  background: rgba(59, 42, 30, 0.92);
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    translate: -50% 8px;
+  }
+}
+
+.egg-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(59, 42, 30, 0.2);
+  background: var(--paper);
+  color: var(--accent);
+  font-weight: 400;
+}
+
+.egg-mark.unknown {
+  border-style: dashed;
+  color: var(--ink-soft);
+}
+
+.egg-note .egg-mark {
+  width: 1.4em;
+  height: 1.4em;
+  margin-right: 6px;
+  background: none;
+  border-color: rgba(216, 180, 106, 0.5);
+  color: var(--gilt);
+}
+
+.curiosities {
+  position: relative;
+  z-index: 2;
+  margin: -24px auto 40px;
+  padding: 0 16px;
+  text-align: center;
+}
+
+.curiosities > .link-button {
+  font-family: var(--hand);
+  font-size: 20px;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+
+.egg-marks {
+  letter-spacing: 2px;
+  color: var(--accent);
+}
+
+.room.evening .egg-marks {
+  color: var(--gilt);
+}
+
+.curiosity-list {
+  display: grid;
+  gap: 6px;
+  max-width: 440px;
+  margin: 8px auto 0;
+  padding: 12px 16px;
+  list-style: none;
+  text-align: left;
+  font-size: 15px;
+  color: var(--ink-soft);
+  background: rgba(251, 246, 236, 0.92);
+  border: 1px solid rgba(59, 42, 30, 0.14);
+  border-radius: 12px;
+}
+
+.curiosity-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.curiosity-list li.found {
+  color: var(--ink);
+  font-weight: 560;
+}
+
+/* While reading. */
+.reading-bar .title-text {
+  cursor: default;
+}
+
+/* Focus comes back to the book after the bookplate, with no ring around the whole stage. */
+.stage:focus {
+  outline: none;
+}
+
+.occasion {
+  display: block;
+  margin-top: 1px;
+  font-family: var(--hand);
+  font-size: 19px;
+  font-weight: 400;
+  color: var(--gilt);
+}
+
+.fireflies {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  animation: fade-in 1800ms ease both;
+}
+
+.fireflies span {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  background: #fffbd6;
+  box-shadow:
+    0 0 6px 2px rgba(255, 240, 150, 0.95),
+    0 0 18px 7px rgba(240, 214, 90, 0.45);
+  animation:
+    drift var(--s) ease-in-out var(--d) infinite alternate,
+    glow 3.2s ease-in-out var(--d) infinite;
+}
+
+@keyframes drift {
+  33% {
+    translate: 14px -10px;
+  }
+  66% {
+    translate: -8px -18px;
+  }
+  100% {
+    translate: 10px 6px;
+  }
+}
+
+@keyframes glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.bookworm {
+  position: absolute;
+  left: calc(var(--page) - 18px);
+  bottom: 5%;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+  transform: translateZ(4px);
+  animation: peek 700ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+/* One page at a time, the back cover fills the width: the worm looks up from under it. */
+.book.single .bookworm {
+  left: 50%;
+  top: calc(100% + 6px);
+  bottom: auto;
+  translate: -50% 0;
+}
+
+.book.single .bookworm .bubble {
+  margin-bottom: 28px;
+}
+
+.bookworm .bubble {
+  margin-bottom: 46px;
+  padding: 6px 12px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--hand);
+  font-size: 20px;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes peek {
+  from {
+    transform: translateZ(4px) translateY(26px) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.loupe {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  border-radius: 50%;
+  border: 3px solid var(--paper);
+  background-color: var(--paper);
+  background-repeat: no-repeat;
+  box-shadow:
+    0 12px 30px rgba(0, 0, 0, 0.5),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.bookplate {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  z-index: 30;
+  width: min(88vw, 340px);
+  padding: 20px 22px 16px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--paper);
+  border: 6px double rgba(138, 75, 47, 0.55);
+  border-radius: 6px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  animation: plate-in 300ms ease both;
+}
+
+@keyframes plate-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.bookplate .ex-libris {
+  font-family: var(--hand);
+  font-size: 28px;
+  color: var(--accent);
+}
+
+.bookplate .plate-title {
+  margin: 2px 0 10px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.bookplate p {
+  margin: 6px 0;
+  font-size: 15px;
+}
+
+.bookplate .plate-small {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.bookplate .dark-button {
+  margin-top: 8px;
+  color: var(--ink);
+  background: rgba(59, 42, 30, 0.06);
+  border-color: rgba(59, 42, 30, 0.25);
+}
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  top: -20px;
+  left: var(--x);
+  width: 8px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--c);
+  opacity: 0.9;
+  rotate: var(--r);
+  animation: fall var(--s) linear var(--d) both;
+}
+
+@keyframes fall {
+  to {
+    translate: 0 calc(100vh + 40px);
+    rotate: calc(var(--r) + 540deg);
+  }
+}
+
+/* An owner's special days, in Manage. */
+.special-days,
+.shelf-place {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px 10px;
+  border: 1px solid rgba(59, 42, 30, 0.14);
+  border-radius: 10px;
+}
+
+.special-days legend,
+.shelf-place legend {
+  padding: 0 4px;
+  font-weight: 560;
+}
+
+.special-days p,
+.shelf-place p {
+  margin: 0;
+}
+
+.special-days .link-button,
+.shelf-place .link-button {
+  justify-self: start;
+}
+
+/* The note takes its own line rather than shrinking to a few letters. */
+.special-days .line .grow {
+  flex: 1 1 16em;
+}
+
+.shelf-place .line .grow {
+  flex: 1 1 12em;
+}
+
+.shelf-place .field.number {
+  width: 6em;
+}
+
+.shelf-place .field.ages {
+  width: 7em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plant .leaves,
+  .plant .flower,
+  .plant .stem,
+  .bookcase.hopping .spine,
+  .bookcase.hopping .faceout,
+  .fireflies,
+  .fireflies span,
+  .bookworm,
+  .bookplate,
+  .egg-note.shown {
+    animation: none !important;
+  }
+  .fireflies span {
+    opacity: 0.9;
+  }
+  /* Still, the books show they heard. */
+  .bookcase.hopping .spine,
+  .bookcase.hopping .faceout {
+    filter: brightness(1.15);
+  }
+  .confetti {
+    display: none;
+  }
+}
+
+/* A wooden bookend at either end of a series on a plain shelf. */
+.bookend {
+  flex: none;
+  width: 12px;
+  height: calc(var(--spine-h) * 0.55);
+  margin: 0 3px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, var(--wood-light), var(--wood-dark));
+  box-shadow:
+    1px 0 3px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 235, 200, 0.35);
+}
+
+/* Above the boxes: the age chips and the count. */
+.shelf-tools {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: min(1100px, calc(100% - 32px));
+  margin: 18px auto -8px;
+}
+
+.ages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ages-label {
+  font-family: var(--hand);
+  font-size: 20px;
+  color: var(--ink-soft);
+  margin-right: 2px;
+}
+
+.shelf-count {
+  margin-left: auto;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+/* A box set: a cloth slipcase with a paper label, its books' tops over the rim. */
+.box {
+  position: relative;
+  appearance: none;
+  flex: none;
+  border: 0;
+  padding: 0;
+  margin-right: 4px;
+  cursor: pointer;
+  color: var(--spine-ink);
+  border-radius: 3px 3px 1px 1px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.3), rgba(255, 255, 255, 0.1) 12%, rgba(255, 255, 255, 0.03) 50%, rgba(0, 0, 0, 0.12) 85%, rgba(0, 0, 0, 0.32)),
+    repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 5px),
+    var(--cloth);
+  box-shadow:
+    3px 0 4px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+  transform-origin: 50% 100%;
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms;
+}
+
+.box:focus-visible {
+  transform: translateY(-6px);
+}
+
+/* Taken off the shelf: its tray is open below. */
+.box.open {
+  opacity: 0.35;
+  transform: translateY(10px);
+}
+
+.box-tops {
+  position: absolute;
+  top: -7px;
+  left: 6px;
+  right: 6px;
+  height: 9px;
+  display: flex;
+  gap: 1px;
+}
+
+.box-tops span {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.box-label {
+  position: absolute;
+  inset: 16px 10px 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0;
+  background: #f6ead2;
+  color: var(--ink);
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(59, 42, 30, 0.25);
+}
+
+.box-favourites .box-label {
+  background: #fbe9e3;
+}
+
+.box-name {
+  writing-mode: vertical-rl;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.05;
+  text-align: center;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+/* A series with a picture: its name across the top, the picture as wide as the box, on its foot. */
+.box.pictured {
+  display: flex;
+  flex-direction: column;
+}
+
+.pictured .box-label {
+  position: relative;
+  inset: auto;
+  flex: 1;
+  min-height: 0;
+  margin: 14px 8px 8px;
+  padding: 4px 6px;
+}
+
+.pictured .box-name {
+  writing-mode: horizontal-tb;
+  font-size: 13.5px;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.box-art {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.18);
+  box-shadow:
+    0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.box-art img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+
+.pictured .box-count {
+  position: relative;
+  bottom: auto;
+  padding: 3px 0 5px;
+}
+
+.tray-comics {
+  margin-left: auto;
+}
+
+.box-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  font-family: var(--hand);
+  font-size: 19px;
+  text-align: center;
+}
+
+.box-count .heart {
+  margin-right: 4px;
+  font-family: var(--serif);
+  font-size: 15px;
+}
+
+/* An open box's tray, under its shelf: the covers in reading order, scrolling sideways. */
+.tray {
+  position: relative;
+  z-index: 2;
+  margin: 10px calc(-1 * clamp(10px, 2vw, 22px)) 18px;
+  padding: 14px 16px 18px;
+  background: var(--paper);
+  border-radius: 6px;
+  box-shadow:
+    0 12px 28px -8px rgba(0, 0, 0, 0.5),
+    inset 0 -6px 0 var(--wood-light);
+  animation: tray-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes tray-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
+.tray-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 12px;
+  padding-right: 40px;
+}
+
+.tray-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.tray-sub {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.tray-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(59, 42, 30, 0.2);
+  background: #fff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tray-row {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  /* Room for the focus ring and the covers' shadows inside the scroller. */
+  padding: 6px 4px 12px;
+  margin: -6px -4px -12px;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+.tray-row::-webkit-scrollbar {
+  display: none;
+}
+
+.tray-book {
+  position: relative;
+  appearance: none;
+  flex: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.tray-book:last-child {
+  margin-right: 24px;
+}
+
+.tray-book:focus-visible {
+  transform: translateY(-4px);
+}
+
+.tray-book.away {
+  opacity: 0;
+}
+
+.tray-book[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.tray-book .cover {
+  position: relative;
+  display: block;
+  width: calc(var(--size) * var(--aspect, 1));
+  height: var(--size);
+  overflow: hidden;
+  border-radius: 2px 5px 5px 2px;
+  background: var(--cloth) center / cover no-repeat;
+  color: var(--spine-ink);
+  box-shadow:
+    inset 6px 0 8px -4px rgba(0, 0, 0, 0.35),
+    4px 6px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* The title on the cloth, until the cover's picture arrives. */
+.tray-book .cover-title {
+  position: absolute;
+  top: 10%;
+  left: 10%;
+  right: 8%;
+  font-size: calc(var(--size) * 0.1);
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.tray-number {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(251, 246, 236, 0.94);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+.tray-book .soon {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  font-family: var(--hand);
+  font-size: 16px;
+  text-align: center;
+  color: var(--spine-ink);
+}
+
+.bookcase.hopping .box {
+  animation: hop 560ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+
+/* Show on TV: Google's Cast sign, with words where there is room. */
+.tv-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panels-toggle svg {
+  display: none;
+}
+
+.panels-toggle path,
+.tv-button path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 760px) {
+  .tv-words {
+    display: none;
+  }
+  .tv-button {
+    padding-inline: 11px;
+  }
+  /* Two signs, so the title keeps its room. */
+  .with-tv .panels-toggle {
+    padding-inline: 11px;
+  }
+  .with-tv .panels-toggle svg {
+    display: block;
+  }
+  .with-tv .panels-word {
+    display: none;
+  }
+}
+
+/* The way across to the same story told the other way: one word on a phone, where the title needs the room. */
+@media (max-width: 520px) {
+  .as-a {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .telling {
+    display: inline-block;
+  }
+  .telling::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+/* The heart on a closed cover: this device's favourites. */
+.heart-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(251, 246, 236, 0.9);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  transition: transform 160ms ease;
+}
+
+.heart-toggle svg path {
+  fill: none;
+  stroke: #a64b42;
+  stroke-width: 2;
+  transition: fill 160ms ease;
+}
+
+.heart-toggle.on svg path {
+  fill: #c0473d;
+  stroke: #a63a31;
+}
+
+.heart-toggle:active {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box,
+  .tray,
+  .tray-book,
+  .heart-toggle,
+  .heart-toggle svg path,
+  .bookcase.hopping .box {
+    transition: none !important;
+    animation: none !important;
+  }
+  .box.open {
+    transform: none;
+  }
+}

@@ -1,0 +1,8 @@
+# Served with every sample-book file by the samples Worker (samples/wrangler.toml).
+# Page and manifest URLs carry ?v=<the edition's content hash> (shelf.json), so a day's cache never
+# mixes two versions of a book; the app fetches shelf.json itself with no-cache.
+/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex

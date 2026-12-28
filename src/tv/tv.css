@@ -1,0 +1,31 @@
+/* The TV page: black, and nothing else, until there is a book to show. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  cursor: none;
+}
+
+/* The Cast SDK looks for its player; no video is ever played. */
+cast-media-player {
+  display: none;
+}
+
+.tv-room {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  background: radial-gradient(ellipse at 50% 45%, rgb(56, 38, 26), rgb(28, 19, 13));
+  animation: dim 700ms ease both;
+}
+
+.tv-room.comic-room {
+  background: radial-gradient(rgba(10, 14, 48, 0.55) 32%, transparent 34%) 0 0 / 14px 14px, #24306e;
+}
+
+/* A TV may cut a little off its edges. */
+.tv-room .panel-view {
+  inset: 2.5%;
+}

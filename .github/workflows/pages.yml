@@ -1,0 +1,46 @@
+# The demo-only site on GitHub Pages (storybook-kit.github.io/story-shelf): the sample library
+# alone, built by scripts/demo-site.ts. It holds only the invented books in demo/ and needs no
+# secret: no sign-in, no Firebase, no page Worker.
+name: pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  # One deploy at a time, and a running one finishes.
+  group: pages
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build the demo-only site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/demo-site.ts --base /story-shelf/ --out dist-demo
+      # demo-site.ts rebuilds demo/shelf.json from the bundles; it must match what is committed.
+      - run: git diff --exit-code demo/shelf.json
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist-demo
+
+  deploy:
+    name: deploy to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
