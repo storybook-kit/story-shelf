@@ -125,8 +125,43 @@ Two credentials, neither printed or stored in the repository: the **publish key*
 readable by its owner only) stays on the machine that publishes while the Worker keeps only its
 SHA-256 (`PUBLISH_KEY_SHA256`); and the publisher's own gcloud sign-in for Firestore, as `admin.ts`
 uses. The key uploads pages named for a published edition's version and moves only pages so named
-to the bin, never an owner's PDF pages or any other file; it reads no page and changes no book,
-grant or owner. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish routes.
+to the bin, never an owner's PDF pages or any other file. It is never given a page's bytes (the
+move routes below answer ids and hashes), changes no book or owner, and of the grants can only drop
+the one kept from before a move. Without `PUBLISH_KEY_SHA256` set, the Worker has no publish routes.
+
+### Moving to another Drive
+
+The pages can move to another Google account's Drive, for example when the first one is full. An
+owner opens **Manage** and chooses **Use another Google account** (**Connect again** offers the
+owner's own account first). The Worker keeps the grant it replaces and reads any page the new Drive
+does not hold from the one before, so readers see no change; new pages go to the new Drive. Manage
+says which account the remaining pages still come from. A third account is refused until the move is
+finished; connecting the earlier account again is allowed. If the new account is lost before the
+move is finished, connect the earlier one again; to give up on the move altogether, delete the
+Worker's KV key `drive:previous` (`wrangler kv key delete`), after which pages only in that Drive no
+longer open.
+
+```sh
+bun scripts/move-drive.ts --config deploy.config.json --dry-run    # counts the page files to move
+bun scripts/move-drive.ts --config deploy.config.json              # moves them, then reads them back
+bun scripts/move-drive.ts --config deploy.config.json --finish     # the same, then forgets the old Drive
+```
+
+Book by book, the Worker copies each page file the book's editions name into the new Drive's
+folder (`/publish/move`, only files named as this app names pages; a copy whose MD5 in Drive is not
+the original's goes to the bin and stops the run), and the script writes the book's new file ids to
+`books/{id}`, only if nobody changed the book meanwhile. Then it reads every file the shelf names
+from the new Drive alone (`/publish/check`) and compares its SHA-256 with the original's. With
+`--finish`, once all of them read back and match, the Worker forgets the old grant
+(`/publish/move/done`); it checks nothing itself, so call it only through the script. The script
+also gives it each original id and its copy's, which the Worker keeps: a book saved from a Manage
+window opened before the move names the originals again, and still opens its pages. The originals are never changed: move the old Drive's folder to its bin by
+hand afterwards. Every run sends every file the shelf names to the Worker, which answers a file
+the new Drive holds, or a copy already in the book's folder with the same name and MD5, as it is, so
+a run cut short goes on without copying anything twice. The originals' SHA-256 for the read-back are
+kept in a ledger (`~/.local/state/story-shelf/<worker>.move.json`, or `--ledger`). Exit 0 is done, 1 a remote
+failure, a book that kept changing or a file that did not read back (run again), 2 a wrong command, or no gcloud sign-in or publish key.
+It uses the same two credentials as `publish.ts`.
 
 ## Reading
 
@@ -414,7 +449,7 @@ on a domain of your own is added there.
 | `src/publish.ts` | PDF to page images to Drive |
 | `worker/` | the page Worker |
 | `firestore.rules`, `rules-test/` | the rules and their emulator tests |
-| `scripts/` | deploy, publishing from page images (`publish.ts`), the demo-only site's build, local page and sample servers, the demo's books (`demo-books.ts`, `demo-art/`) and their bundler, emulator seeding, owner bootstrap, icons |
+| `scripts/` | deploy, publishing from page images (`publish.ts`), moving the pages to another Drive (`move-drive.ts`), the demo-only site's build, local page and sample servers, the demo's books (`demo-books.ts`, `demo-art/`) and their bundler, emulator seeding, owner bootstrap, icons |
 | `demo/`, `samples/` | the demo's invented sample books and the static Worker that serves them |
 
 ## License

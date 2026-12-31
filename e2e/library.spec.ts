@@ -66,6 +66,23 @@ test('the library: owner publishes and shares, readers see only their books', as
   await expect(page.getByText('The shelf is empty')).toBeVisible();
   await page.getByRole('button', { name: 'Manage' }).click();
   await expect(page.getByText('Connected as owner@example.test')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use another Google account' })).toBeVisible();
+  await expect(page.getByText(/Pages published before still come from/)).toHaveCount(0);
+
+  // While pages are being moved to another Drive, Manage says where the rest still come from.
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.route('**/owner/drive', (route) =>
+    route.request().method() === 'GET' ? route.fulfill({ json: { connected: true, account: 'new-drive@example.test', movingFrom: OWNER } }) : route.continue(),
+  );
+  await page.getByRole('button', { name: 'Manage' }).click();
+  await expect(page.getByText(`Pages published before still come from ${OWNER}'s Drive`)).toBeVisible();
+  // The sheet fades in; the picture is of it settled.
+  await page.waitForTimeout(600);
+  await shot(page, '1-manage-moving-drive');
+  await page.getByRole('button', { name: 'Close' }).click();
+  await page.unroute('**/owner/drive');
+  await page.getByRole('button', { name: 'Manage' }).click();
+  await expect(page.getByText('Connected as owner@example.test')).toBeVisible();
 
   for (const [file, title] of [
     ['lighthouse.pdf', 'The Lighthouse Cat'],

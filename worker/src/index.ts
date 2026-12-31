@@ -1,5 +1,5 @@
-import { sha256 } from './b64';
-import { bookFolder, downloadPage, fileName, forgetFolders, trashFile, uploadPage } from './drive';
+import { b64url, sha256 } from './b64';
+import { bookFolder, downloadPage, fileInfo, folderFiles, fileName, forgetFolders, trashFile, uploadFile, uploadPage } from './drive';
 import { HttpError, type Env, type Fetch } from './env';
 import { readDoc } from './firestore';
 import { accessToken, exchangeCode, type DriveGrant } from './google';
@@ -24,12 +24,30 @@ import { seal, unseal } from './seal';
  *                                    publish key (PUBLISH_KEY_SHA256) instead of an owner's ID token;
  *                                    narrower: uploads only under a published version, and bins at
  *                                    most PUBLISH_TRASH_MAX files a request, each only if so named
+ *   POST /publish/move {book, files} while the owner moves to another Drive: copies page files from
+ *                                    the Drive connected before into the connected one's book folder,
+ *                                    checked by Drive's MD5; answers each file's new id and SHA-256
+ *   POST /publish/check {files}      each file read from the connected Drive alone: its SHA-256
+ *   POST /publish/move/done {moved}  forget the Drive connected before (the move is finished), and
+ *                                    remember each original id's copy for books that still name it
+ *
+ * Connecting a different Google account keeps the grant it replaces (PREVIOUS_KEY), so pages already
+ * published stay readable from there until scripts/move-drive.ts has moved them.
  */
 
 const BOOK_ID = /^[a-z0-9-]{1,40}$/;
 const PAGE_TYPES = new Set(['image/webp', 'image/jpeg', 'image/png']);
 const MAX_PAGE_BYTES = 8 * 1024 * 1024;
 const GRANT_KEY = 'drive';
+/** The grant of the Drive connected before this one, kept until its pages are moved. */
+const PREVIOUS_KEY = 'drive:previous';
+/**
+ * After a move: each moved file's original id and the id of its copy, so a book written back from a
+ * copy loaded before the move (Manage saves the whole book) still opens its pages.
+ */
+const MOVED_KEY = 'drive:moved';
+/** The most moved files one library may record; one KV value holds them all (KV allows 25 MiB). */
+export const MOVED_MAX = 50_000;
 /** How long one reader's access to one book is trusted before Firestore is asked again. */
 const DECISION_MS = 2 * 60_000;
 
@@ -94,13 +112,24 @@ async function readableBook(env: Env, token: string, bookId: string, fetchImpl: 
  * The publish script's key. The Worker keeps only its SHA-256 (base64url) as a secret; without
  * that secret the publish routes answer 404. The key uploads page files named for a published
  * edition's version (`p` and 16 hex digits, PUBLISHED) and moves only files so named to the bin:
- * never a page an owner published from a PDF, nor any other file. It reads no page and changes no
- * book, grant or owner (the script writes the book with its own sign-in).
+ * never a page an owner published from a PDF, nor any other file. It is given no page's bytes, only
+ * ids and hashes (the move routes), and changes no book or owner (the script writes the book with its
+ * own sign-in); of the grants it can only drop the one kept from before a move (/publish/move/done).
  */
 const PUBLISHED_VERSION = /^p[0-9a-f]{16}$/;
 const PUBLISHED = /^p[0-9a-f]{16}-\d{3}\.(webp|png|jpg)$/;
 /** Two Drive calls per file (its name, then the bin) stay under the free plan's 50 subrequests. */
 export const PUBLISH_TRASH_MAX = 20;
+/**
+ * Up to four Drive calls per file moved (two looks, the download, the upload): 32, with two token
+ * refreshes, up to four for the folders and one listing of the book's folder, under the free plan's 50.
+ */
+export const PUBLISH_MOVE_MAX = 8;
+/** One download per file checked. */
+export const PUBLISH_CHECK_MAX = 20;
+/** The names this app gives page files (receivePage): the only files a move copies. */
+const PAGE_FILE = /^[A-Za-z0-9-]{1,40}-\d{3}\.(webp|png|jpg)$/;
+const FILE_ID = /^[A-Za-z0-9_-]{10,100}$/;
 
 async function requirePublisher(env: Env, request: Request): Promise<void> {
   if (!env.PUBLISH_KEY_SHA256) throw new HttpError(404, 'not-found');
@@ -125,6 +154,28 @@ async function driveGrant(env: Env): Promise<DriveGrant> {
 
 async function driveToken(env: Env, fetchImpl: Fetch): Promise<string> {
   return accessToken(env, (await driveGrant(env)).refreshToken, fetchImpl);
+}
+
+const previousGrant = async (env: Env) => unseal<DriveGrant>(env.SEAL_KEY, PREVIOUS_KEY, await env.STORE.get(PREVIOUS_KEY));
+
+const movedFiles = async (env: Env): Promise<Record<string, string>> => JSON.parse((await env.STORE.get(MOVED_KEY)) ?? '{}') as Record<string, string>;
+
+/**
+ * A page from the connected Drive; while its pages are being moved, from the one connected before;
+ * after a move, a file named by its id from before the move is read as its copy.
+ */
+async function downloadAny(env: Env, fileId: string, fetchImpl: Fetch): Promise<Response> {
+  const token = await driveToken(env, fetchImpl);
+  try {
+    return await downloadPage(env, token, fileId, fetchImpl);
+  } catch (e) {
+    if (!(e instanceof HttpError && e.status === 404)) throw e;
+    const previous = await previousGrant(env);
+    if (previous) return downloadPage(env, await accessToken(env, previous.refreshToken, fetchImpl), fileId, fetchImpl);
+    const copy = (await movedFiles(env))[fileId];
+    if (!copy) throw e;
+    return downloadPage(env, token, copy, fetchImpl);
+  }
 }
 
 function corsHeaders(env: Env, request: Request): Record<string, string> {
@@ -159,7 +210,7 @@ async function pageFile(env: Env, fileId: string, cacheControl: string, fetchImp
   const cacheKey = new Request(`https://pages.cache/${fileId}`);
   let body = cache ? await cache.match(cacheKey) : undefined;
   if (!body) {
-    const drive = await downloadPage(env, await driveToken(env, fetchImpl), fileId, fetchImpl);
+    const drive = await downloadAny(env, fileId, fetchImpl);
     const type = drive.headers.get('Content-Type') ?? 'image/webp';
     body = new Response(drive.body, { headers: { 'Content-Type': PAGE_TYPES.has(type) ? type : 'application/octet-stream', 'Cache-Control': 'public, max-age=2592000' } });
     if (cache) await cache.put(cacheKey, body.clone());
@@ -214,15 +265,120 @@ async function connectDrive(env: Env, request: Request, fetchImpl: Fetch): Promi
   if (typeof code !== 'string' || !code || code.length > 2048) throw new HttpError(400, 'code');
   const previous = await unseal<DriveGrant>(env.SEAL_KEY, GRANT_KEY, await env.STORE.get(GRANT_KEY));
   const grant = await exchangeCode(env, code, fetchImpl);
-  if (previous && previous.account !== grant.account) await forgetFolders(env);
+  if (previous && previous.account !== grant.account) {
+    const older = await previousGrant(env);
+    // A third Drive while pages still wait in the first would leave them unreadable: finish the move first.
+    if (older && older.account !== grant.account) throw new HttpError(409, 'drive-moving');
+    await forgetFolders(env);
+    // The pages published so far stay there and are read from there until they are moved.
+    await env.STORE.put(PREVIOUS_KEY, await seal(env.SEAL_KEY, PREVIOUS_KEY, previous));
+  }
   await env.STORE.put(GRANT_KEY, await seal(env.SEAL_KEY, GRANT_KEY, grant));
-  return json({ connected: true, account: grant.account });
+  const older = await previousGrant(env);
+  return json({ connected: true, account: grant.account, ...(older ? { movingFrom: older.account } : {}) });
 }
 
 async function driveStatus(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
   await requireOwner(env, bearer(request), fetchImpl);
   const grant = await unseal<DriveGrant>(env.SEAL_KEY, GRANT_KEY, await env.STORE.get(GRANT_KEY));
-  return json(grant ? { connected: true, account: grant.account } : { connected: false });
+  const older = await previousGrant(env);
+  return json(grant ? { connected: true, account: grant.account, ...(older ? { movingFrom: older.account } : {}) } : { connected: false });
+}
+
+async function fileList(request: Request, max: number): Promise<{ book: unknown; files: string[] }> {
+  const { book, files } = (await request.json().catch(() => ({}))) as { book?: unknown; files?: unknown };
+  if (!Array.isArray(files) || files.length === 0 || files.length > max || !files.every((f) => typeof f === 'string' && FILE_ID.test(f))) throw new HttpError(400, 'files');
+  return { book, files: files as string[] };
+}
+
+const digest = async (body: ArrayBuffer) => b64url(await crypto.subtle.digest('SHA-256', body));
+
+/**
+ * Copies a book's page files from the Drive connected before into the connected one. A file the
+ * connected Drive already holds is answered as it is, and so is a copy already in the book's folder
+ * (same name, same MD5) from a request whose answer was lost, so nothing is copied twice. Only files
+ * named as this app names pages are copied, and a copy whose MD5 is not the original's goes to the
+ * bin. The bytes never leave the Worker: the answer is ids and hashes.
+ */
+async function movePages(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
+  const { book, files } = await fileList(request, PUBLISH_MOVE_MAX);
+  if (typeof book !== 'string' || !BOOK_ID.test(book)) throw new HttpError(400, 'book');
+  const previous = await previousGrant(env);
+  if (!previous) throw new HttpError(409, 'not-moving');
+  const token = await driveToken(env, fetchImpl);
+  const old = await accessToken(env, previous.refreshToken, fetchImpl);
+  let folder: { id: string; files: { id: string; name: string; md5: string }[] } | null = null;
+  const moved: { from: string; id: string; md5: string; sha256?: string }[] = [];
+  for (const from of files) {
+    const here = await fileInfo(env, token, from, fetchImpl).catch((e: unknown) => {
+      if (e instanceof HttpError && e.status === 404) return null;
+      throw e;
+    });
+    if (here) {
+      moved.push({ from, id: from, md5: here.md5 });
+      continue;
+    }
+    const info = await fileInfo(env, old, from, fetchImpl);
+    if (!PAGE_FILE.test(info.name) || !info.md5) throw new HttpError(403, 'not-a-page');
+    if (!folder) {
+      const id = await bookFolder(env, token, book, fetchImpl);
+      folder = { id, files: await folderFiles(env, token, id, fetchImpl) };
+    }
+    const copied = folder.files.find((f) => f.name === info.name && f.md5 === info.md5);
+    if (copied) {
+      moved.push({ from, id: copied.id, md5: copied.md5 });
+      continue;
+    }
+    const body = await (await downloadPage(env, old, from, fetchImpl)).arrayBuffer();
+    const ext = info.name.slice(info.name.lastIndexOf('.') + 1);
+    const made = await uploadFile(env, token, folder.id, info.name, ext === 'webp' ? 'image/webp' : ext === 'png' ? 'image/png' : 'image/jpeg', body, fetchImpl);
+    if (made.md5 !== info.md5) {
+      await trashFile(env, token, made.id, fetchImpl);
+      throw new HttpError(502, 'move-mismatch');
+    }
+    folder.files.push({ id: made.id, name: info.name, md5: made.md5 });
+    moved.push({ from, id: made.id, md5: made.md5, sha256: await digest(body) });
+  }
+  return json({ moved });
+}
+
+/** Reads each file from the connected Drive only, as a reader's page would be once the move is done. */
+async function checkPages(env: Env, request: Request, fetchImpl: Fetch): Promise<Response> {
+  const { files } = await fileList(request, PUBLISH_CHECK_MAX);
+  const token = await driveToken(env, fetchImpl);
+  const checked: { id: string; sha256: string | null; bytes: number }[] = [];
+  for (const id of files) {
+    const res = await downloadPage(env, token, id, fetchImpl).catch((e: unknown) => {
+      if (e instanceof HttpError && e.status === 404) return null;
+      throw e;
+    });
+    const body = res ? await res.arrayBuffer() : null;
+    checked.push({ id, sha256: body ? await digest(body) : null, bytes: body?.byteLength ?? 0 });
+  }
+  return json({ checked });
+}
+
+/**
+ * Forgets the grant kept from before; `moved` ({original id: copy's id}) is added to what the Worker
+ * follows when a book still names an original. Both come from scripts/move-drive.ts after its read-back.
+ */
+async function finishMove(env: Env, request: Request): Promise<Response> {
+  const { moved } = (await request.json().catch(() => ({}))) as { moved?: unknown };
+  // Required, even when empty: a bare call is not the script's.
+  if (typeof moved !== 'object' || moved === null || Array.isArray(moved)) throw new HttpError(400, 'moved');
+  const pairs = Object.entries(moved as Record<string, unknown>);
+  if (!pairs.every(([from, to]) => FILE_ID.test(from) && typeof to === 'string' && FILE_ID.test(to))) throw new HttpError(400, 'moved');
+  const incoming = Object.fromEntries(pairs) as Record<string, string>;
+  const known = await movedFiles(env);
+  // An original from an earlier move whose copy has moved again now leads to the newest copy.
+  for (const [from, to] of Object.entries(known)) if (incoming[to]) known[from] = incoming[to]!;
+  Object.assign(known, incoming);
+  for (const [from, to] of Object.entries(known)) if (from === to) delete known[from];
+  if (Object.keys(known).length > MOVED_MAX) throw new HttpError(400, 'moved');
+  await env.STORE.put(MOVED_KEY, JSON.stringify(known));
+  const previous = await previousGrant(env);
+  await env.STORE.delete(PREVIOUS_KEY);
+  return json({ done: true, followed: Object.keys(known).length, ...(previous ? { from: previous.account } : {}) });
 }
 
 async function receivePage(env: Env, request: Request, bookId: string, n: number, fetchImpl: Fetch, published = false): Promise<Response> {
@@ -296,6 +452,15 @@ export async function handle(request: Request, env: Env, fetchImpl: Fetch = (u, 
     } else if (pathname === '/publish/trash' && request.method === 'POST') {
       await requirePublisher(env, request);
       res = await trashPages(env, request, fetchImpl, true);
+    } else if (pathname === '/publish/move' && request.method === 'POST') {
+      await requirePublisher(env, request);
+      res = await movePages(env, request, fetchImpl);
+    } else if (pathname === '/publish/check' && request.method === 'POST') {
+      await requirePublisher(env, request);
+      res = await checkPages(env, request, fetchImpl);
+    } else if (pathname === '/publish/move/done' && request.method === 'POST') {
+      await requirePublisher(env, request);
+      res = await finishMove(env, request);
     }
     else throw new HttpError(404, 'not-found');
   } catch (e) {

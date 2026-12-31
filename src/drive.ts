@@ -12,13 +12,15 @@ const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export interface DriveStatus {
   connected: boolean;
   account?: string;
+  /** The account connected before, whose pages the Worker still reads until they are moved (scripts/move-drive.ts). */
+  movingFrom?: string;
 }
 
 export async function driveStatus(): Promise<DriveStatus> {
   return (await workerFetch('/owner/drive')).json();
 }
 
-/** Call from a tap: it opens Google's window. */
+/** Call from a tap: it opens Google's window. With `hint`, Google offers that account first. */
 export async function connectDrive(hint?: string): Promise<DriveStatus> {
   const gsi = await loadGsi();
   const code = await new Promise<string>((resolve, reject) => {

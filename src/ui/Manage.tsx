@@ -315,6 +315,15 @@ function PersonRow({ grant, books, onSave, onRemove }: { grant: Grant; books: Bo
   );
 }
 
+
+/** Why connecting failed, in words; the Worker's codes for the expected cases. */
+function driveError(e: unknown, drive: DriveStatus | null): string {
+  const code = e instanceof Error ? e.message : String(e);
+  if (code === 'drive-moving')
+    return `pages are still moving from ${drive?.movingFrom ?? 'the Drive connected before'}. Finish the move first, or connect that account again`;
+  return code;
+}
+
 export function Manage({ me, books, onClose, onChanged }: Props) {
   const [grants, setGrants] = useState<Grant[] | null>(null);
   const [owners, setOwners] = useState<string[]>([]);
@@ -407,7 +416,12 @@ export function Manage({ me, books, onClose, onChanged }: Props) {
         <h3>Drive</h3>
         <p className="hint">Pages are kept in a folder in the connected Google Drive that only that account can open. Nothing is shared from Drive; readers see pages through this app after signing in.</p>
         {drive?.connected ? (
-          <p className="muted">Connected as {drive.account || 'an owner'}.</p>
+          <>
+            <p className="muted">Connected as {drive.account || 'an owner'}.</p>
+            {drive.movingFrom && (
+              <p className="muted">Pages published before still come from {drive.movingFrom}'s Drive until they are moved to this one (README, "Moving to another Drive").</p>
+            )}
+          </>
         ) : (
           <p className="muted">{driveProblem ? `Drive status could not be read (${driveProblem}).` : drive ? 'Not connected yet.' : 'Checking...'}</p>
         )}
@@ -419,12 +433,28 @@ export function Manage({ me, books, onClose, onChanged }: Props) {
               setDriveProblem(null);
               showToast('Drive connected');
             } catch (e) {
-              showToast(`Drive was not connected: ${e instanceof Error ? e.message : String(e)}`);
+              showToast(`Drive was not connected: ${driveError(e, drive)}`);
             }
           }}
         >
           {drive?.connected ? 'Connect again' : 'Connect Google Drive'}
         </button>
+        {drive?.connected && (
+          <button
+            className="quiet-button"
+            onClick={async () => {
+              try {
+                setDrive(await connectDrive());
+                setDriveProblem(null);
+                showToast('Drive connected');
+              } catch (e) {
+                showToast(`Drive was not connected: ${driveError(e, drive)}`);
+              }
+            }}
+          >
+            Use another Google account
+          </button>
+        )}
 
         <h3>Books</h3>
         <p className="hint">Publish a book from its digital-edition PDF, from this device or from Google Drive. Spreads are cut into pages; a new PDF replaces the old pages for every reader.</p>
